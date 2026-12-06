@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -26,8 +27,7 @@ class FakeClient:
         )
 
 
-@pytest.mark.asyncio
-async def test_provider_sends_chat_request_and_returns_usage():
+def test_provider_sends_chat_request_and_returns_usage():
     response = SimpleNamespace(
         model="served-model",
         choices=[SimpleNamespace(message=SimpleNamespace(content="Hello from model"))],
@@ -40,10 +40,12 @@ async def test_provider_sends_chat_request_and_returns_usage():
         client=client,
     )
 
-    result = await provider.complete(
-        [{"role": "user", "content": "hello"}],
-        temperature=0.2,
-        max_tokens=100,
+    result = asyncio.run(
+        provider.complete(
+            [{"role": "user", "content": "hello"}],
+            temperature=0.2,
+            max_tokens=100,
+        )
     )
 
     assert result.content == "Hello from model"
@@ -55,8 +57,7 @@ async def test_provider_sends_chat_request_and_returns_usage():
     assert provider.base_url == "http://127.0.0.1:8000/v1"
 
 
-@pytest.mark.asyncio
-async def test_provider_rejects_empty_completion():
+def test_provider_rejects_empty_completion():
     response = SimpleNamespace(
         model="configured-model",
         choices=[SimpleNamespace(message=SimpleNamespace(content="  "))],
@@ -69,7 +70,7 @@ async def test_provider_rejects_empty_completion():
     )
 
     with pytest.raises(ProviderError, match="no text content"):
-        await provider.complete([{"role": "user", "content": "hello"}])
+        asyncio.run(provider.complete([{"role": "user", "content": "hello"}]))
 
 
 def test_provider_from_env_requires_endpoint_and_model(monkeypatch):
