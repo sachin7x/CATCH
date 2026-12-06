@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 
 from fastapi.testclient import TestClient
 
-from v_app import server
 from v_app.providers.openai_compatible import ProviderCompletion, ProviderStreamChunk
 from v_app.storage import SQLiteSessionStore
+from v_app import server
 
 
 client = TestClient(server.app)
