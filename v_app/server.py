@@ -81,7 +81,12 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "mode": "provider-configured" if provider is not None else "demo-unverified",
-        "authentication": "required" if os.getenv("V_APP_API_KEYS") else "local-development",
+        "authentication": (
+            "required"
+            if os.getenv("V_APP_API_KEYS")
+            or os.getenv("V_APP_REQUIRE_API_KEY", "false").lower() == "true"
+            else "local-development"
+        ),
         "storage": "sqlite",
     }
 
