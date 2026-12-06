@@ -1,4 +1,5 @@
 from v_app.models import ExecutionClass, Result, Task, VerificationStatus
+from v_app.policy import Policy
 from v_app.runtime import AgentRuntime
 from v_app.verifier import ExactVerifier
 
@@ -77,8 +78,9 @@ def test_verified_status_with_different_outputs_is_not_cached():
     assert runtime.cache.get(current) is None
 
 
-def test_verified_side_effect_is_returned_but_never_cached():
-    runtime = AgentRuntime(independent_verifier=ExactVerifier(42))
+def test_approved_side_effect_is_returned_but_never_cached():
+    policy = Policy(approvals={ExecutionClass.EXTERNAL_SIDE_EFFECT})
+    runtime = AgentRuntime(policy=policy, independent_verifier=ExactVerifier(42))
     current = make_task(execution_class=ExecutionClass.EXTERNAL_SIDE_EFFECT)
     result = runtime.execute(current, lambda _: 42, ExactVerifier(42))
     assert result.status is VerificationStatus.VERIFIED
