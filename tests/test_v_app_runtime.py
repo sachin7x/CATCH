@@ -1,10 +1,16 @@
-from v_app.models import Result, Task, VerificationStatus
+from v_app.models import ExecutionClass, Result, Task, VerificationStatus
 from v_app.runtime import AgentRuntime
 from v_app.verifier import ExactVerifier
 
 
-def make_task(task_id="1"):
-    return Task(task_id=task_id, input="x", model="demo", code_revision="a")
+def make_task(task_id="1", execution_class=ExecutionClass.READ_ONLY):
+    return Task(
+        task_id=task_id,
+        input="x",
+        model="demo",
+        code_revision="a",
+        execution_class=execution_class,
+    )
 
 
 def test_conservative_verifier_never_publishes_false_cache():
@@ -68,4 +74,13 @@ def test_verified_status_with_different_outputs_is_not_cached():
     result = runtime.execute(current, lambda _: 42, ExactVerifier(42))
     assert result.status is VerificationStatus.UNKNOWN
     assert result.verifier_disagreement is True
+    assert runtime.cache.get(current) is None
+
+
+def test_verified_side_effect_is_returned_but_never_cached():
+    runtime = AgentRuntime(independent_verifier=ExactVerifier(42))
+    current = make_task(execution_class=ExecutionClass.EXTERNAL_SIDE_EFFECT)
+    result = runtime.execute(current, lambda _: 42, ExactVerifier(42))
+    assert result.status is VerificationStatus.VERIFIED
+    assert result.metadata["cacheable"] is False
     assert runtime.cache.get(current) is None
