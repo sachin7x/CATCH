@@ -24,10 +24,11 @@ class SQLiteSessionStore:
             if configured_path
             else Path.home() / ".local" / "share" / "catch-vapp" / "conversations.sqlite3"
         )
-        if self.database_path != ":memory:":
-            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        if self.database_path == ":memory:":
+            raise ValueError("SQLiteSessionStore requires a file-backed database for persistence")
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._initialize()
-        if self.database_path != ":memory:":
+        if os.name == "posix":
             os.chmod(self.database_path, 0o600)
 
     def _connect(self) -> sqlite3.Connection:
