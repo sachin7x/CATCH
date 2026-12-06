@@ -20,7 +20,7 @@ class TenantKeyAuth:
     key_digests: dict[str, str]
 
     @classmethod
-    def from_env(cls) -> "TenantKeyAuth":
+    def from_env(cls) -> TenantKeyAuth:
         raw = os.getenv("V_APP_API_KEYS", "").strip()
         if not raw:
             return cls(key_digests={})
