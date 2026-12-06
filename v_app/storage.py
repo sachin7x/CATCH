@@ -1,12 +1,12 @@
 """SQLite-backed, tenant-isolated conversation storage."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import sqlite3
-from contextlib import contextmanager
 from typing import Any
 
 
@@ -27,6 +27,8 @@ class SQLiteSessionStore:
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
+        if self.database_path != ":memory:":
+            os.chmod(self.database_path, 0o600)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path, timeout=15)
