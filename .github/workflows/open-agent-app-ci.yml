@@ -2,10 +2,10 @@ name: Open Agent App CI
 
 on:
   pull_request:
-    paths: ["v_app/**", "tests/test_v_app_cache.py", "tests/test_v_app_runtime.py", "tests/test_v_app_api.py", "docs/**", ".github/workflows/open-agent-app-ci.yml"]
+    paths: ["v_app/**", "tests/test_v_app_cache.py", "tests/test_v_app_runtime.py", "tests/test_v_app_api.py", "tests/test_v_app_provider.py", "docs/**", ".github/workflows/open-agent-app-ci.yml"]
   push:
     branches: [main]
-    paths: ["v_app/**", "tests/test_v_app_cache.py", "tests/test_v_app_runtime.py", "tests/test_v_app_api.py", "docs/**"]
+    paths: ["v_app/**", "tests/test_v_app_cache.py", "tests/test_v_app_runtime.py", "tests/test_v_app_api.py", "tests/test_v_app_provider.py", "docs/**"]
 
 permissions:
   contents: read
@@ -20,4 +20,4 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install --upgrade pip
       - run: pip install fastapi uvicorn pydantic pytest httpx2
-      - run: PYTHONPATH=. pytest -q tests/test_v_app_cache.py tests/test_v_app_runtime.py tests/test_v_app_api.py
+      - run: PYTHONPATH=. pytest -q tests/test_v_app_cache.py tests/test_v_app_runtime.py tests/test_v_app_api.py tests/test_v_app_provider.py
