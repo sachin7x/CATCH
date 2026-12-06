@@ -33,3 +33,12 @@ def test_short_api_key_is_rejected(monkeypatch):
     monkeypatch.setenv("V_APP_API_KEYS", json.dumps({"tenant": "short"}))
     with pytest.raises(RuntimeError, match="24 characters"):
         TenantKeyAuth.from_env()
+
+
+def test_missing_keys_fail_closed_when_required(monkeypatch):
+    monkeypatch.delenv("V_APP_API_KEYS", raising=False)
+    monkeypatch.setenv("V_APP_REQUIRE_API_KEY", "true")
+    auth = TenantKeyAuth.from_env()
+    with pytest.raises(HTTPException) as exc:
+        auth.resolve(None)
+    assert exc.value.status_code == 503
