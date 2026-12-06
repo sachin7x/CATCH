@@ -1,6 +1,7 @@
 """OpenAI-compatible chat provider for vLLM, Ollama and gateway endpoints."""
-from dataclasses import dataclass
 import os
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -13,6 +14,13 @@ class ProviderCompletion:
     content: str
     model: str
     usage: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ProviderStreamChunk:
+    content: str = ""
+    model: str | None = None
+    usage: dict[str, Any] | None = None
 
 
 class OpenAICompatibleProvider:
@@ -91,6 +99,47 @@ class OpenAICompatibleProvider:
             model=getattr(response, "model", None) or self.model,
             usage=usage,
         )
+
+    async def stream(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator[ProviderStreamChunk]:
+        """Yield text deltas, followed by a terminal usage/model metadata chunk."""
+        request: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": temperature,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        if max_tokens is not None:
+            request["max_tokens"] = max_tokens
+
+        try:
+            response_stream = await self.client.chat.completions.create(**request)
+            async for chunk in response_stream:
+                model = getattr(chunk, "model", None)
+                usage_obj = getattr(chunk, "usage", None)
+                usage: dict[str, Any] | None = None
+                if usage_obj is not None:
+                    if hasattr(usage_obj, "model_dump"):
+                        usage = usage_obj.model_dump(exclude_none=True)
+                    elif isinstance(usage_obj, dict):
+                        usage = dict(usage_obj)
+                choices = getattr(chunk, "choices", None) or []
+                delta = getattr(choices[0], "delta", None) if choices else None
+                content = getattr(delta, "content", None)
+                if isinstance(content, str) and content:
+                    yield ProviderStreamChunk(content=content, model=model)
+                if usage is not None or model is not None:
+                    yield ProviderStreamChunk(model=model, usage=usage)
+        except ProviderError:
+            raise
+        except Exception as exc:
+            raise ProviderError("The model provider stream failed") from exc
 
 
 def provider_from_env() -> OpenAICompatibleProvider | None:
