@@ -226,3 +226,23 @@ def test_session_ids_are_not_visible_across_tenants():
         headers={"Authorization": f"Bearer {key_b}"},
     )
     assert response.json()["messages"] == []
+
+
+
+def test_failed_stream_does_not_persist_partial_assistant_message():
+    from v_app.providers.openai_compatible import ProviderError
+
+    class BrokenProvider(FakeProvider):
+        async def stream(self, messages, *, temperature=0.7, max_tokens=None):
+            yield ProviderStreamChunk(content="partial answer")
+            raise ProviderError("upstream interrupted")
+
+    server.provider = BrokenProvider()
+    response = client.post(
+        "/api/chat/stream",
+        json={"session_id": "interrupted-stream", "message": "start"},
+    )
+    assert response.status_code == 200
+    assert "event: error" in response.text
+    messages = client.get("/api/sessions/interrupted-stream").json()["messages"]
+    assert [item["role"] for item in messages] == ["user"]
