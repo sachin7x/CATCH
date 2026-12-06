@@ -22,3 +22,14 @@ def test_session_listing_returns_only_requested_tenant(tmp_path):
 
     assert [item["session_id"] for item in store.list_sessions("tenant-a")] == ["a-session"]
     assert [item["session_id"] for item in store.list_sessions("tenant-b")] == ["b-session"]
+
+
+def test_database_file_permissions_are_private_on_posix(tmp_path):
+    import os
+    import stat
+
+    if os.name != "posix":
+        return
+    database = tmp_path / "private.sqlite3"
+    SQLiteSessionStore(database)
+    assert stat.S_IMODE(database.stat().st_mode) == 0o600
