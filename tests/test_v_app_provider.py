@@ -22,9 +22,22 @@ class FakeCompletions:
 
 class FakeClient:
     def __init__(self, response):
-        self.chat = SimpleNamespace(
-            completions=FakeCompletions(response),
-        )
+        self.chat = SimpleNamespace(completions=FakeCompletions(response))
+
+
+class FakeAsyncStream:
+    def __init__(self, chunks):
+        self.chunks = chunks
+
+    def __aiter__(self):
+        self._iterator = iter(self.chunks)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self._iterator)
+        except StopIteration:
+            raise StopAsyncIteration from None
 
 
 def test_provider_sends_chat_request_and_returns_usage():
@@ -77,3 +90,37 @@ def test_provider_from_env_requires_endpoint_and_model(monkeypatch):
     monkeypatch.delenv("V_APP_BASE_URL", raising=False)
     monkeypatch.delenv("V_APP_MODEL", raising=False)
     assert provider_from_env() is None
+
+
+def test_provider_stream_yields_text_and_usage():
+    chunks = [
+        SimpleNamespace(
+            model="served-model",
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="Hello "))],
+            usage=None,
+        ),
+        SimpleNamespace(
+            model="served-model",
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="world"))],
+            usage=None,
+        ),
+        SimpleNamespace(
+            model="served-model",
+            choices=[],
+            usage={"prompt_tokens": 4, "completion_tokens": 2},
+        ),
+    ]
+    client = FakeClient(FakeAsyncStream(chunks))
+    provider = OpenAICompatibleProvider(
+        base_url="http://localhost:8000/v1",
+        model="local-model",
+        client=client,
+    )
+
+    async def collect():
+        return [chunk async for chunk in provider.stream([{"role": "user", "content": "hi"}])]
+
+    events = asyncio.run(collect())
+    assert "".join(event.content for event in events) == "Hello world"
+    assert events[-1].usage == {"prompt_tokens": 4, "completion_tokens": 2}
+    assert client.chat.completions.request["stream"] is True
