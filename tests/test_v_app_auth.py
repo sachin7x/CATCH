@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -8,9 +9,9 @@ from v_app.auth import TenantKeyAuth
 
 def test_api_key_maps_to_tenant_without_retaining_plaintext():
     key = "tenant-secret-key-with-at-least-32-characters"
-    auth = TenantKeyAuth.from_env() if False else TenantKeyAuth(
-        key_digests={"tenant-one": __import__("hashlib").sha256(key.encode()).hexdigest()}
-    )
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    auth = TenantKeyAuth(key_digests={"tenant-one": digest})
+
     assert auth.resolve(f"Bearer {key}") == "tenant-one"
     assert key not in repr(auth)
 
