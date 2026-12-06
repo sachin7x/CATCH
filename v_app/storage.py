@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from contextlib import contextmanager
 from typing import Any
 
 
@@ -19,11 +20,12 @@ class SQLiteSessionStore:
     def __init__(self, database_path: str | Path | None = None) -> None:
         configured_path = database_path or os.getenv("V_APP_DB_PATH")
         self.database_path = str(
-            configured_path
-            or Path.home() / ".local" / "share" / "catch-vapp" / "conversations.sqlite3"
+            Path(configured_path).expanduser()
+            if configured_path
+            else Path.home() / ".local" / "share" / "catch-vapp" / "conversations.sqlite3"
         )
         if self.database_path != ":memory:":
-            Path(self.database_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -33,8 +35,17 @@ class SQLiteSessionStore:
         connection.execute("PRAGMA busy_timeout = 15000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -76,7 +87,7 @@ class SQLiteSessionStore:
             raise ValueError("Unsupported conversation message role")
         now = _utc_now()
         metadata_json = json.dumps(metadata or {}, sort_keys=True, separators=(",", ":"))
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO conversations (tenant_id, session_id, created_at, updated_at)
