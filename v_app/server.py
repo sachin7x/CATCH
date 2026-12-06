@@ -223,6 +223,8 @@ async def chat_stream(
                         usage = chunk.usage
 
             output = "".join(output_parts)
+            if not output.strip():
+                raise ProviderError("The model provider returned no streamed text")
             verification = _verification(task, output)
             session_store.append_message(
                 tenant_id,
