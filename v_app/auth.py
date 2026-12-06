@@ -56,9 +56,12 @@ class TenantKeyAuth:
                 headers={"WWW-Authenticate": "Bearer"},
             )
         supplied_digest = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
+        matched_tenant: str | None = None
         for tenant_id, expected_digest in self.key_digests.items():
             if hmac.compare_digest(supplied_digest, expected_digest):
-                return tenant_id
+                matched_tenant = tenant_id
+        if matched_tenant is not None:
+            return matched_tenant
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="A valid bearer API key is required",
