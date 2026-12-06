@@ -246,3 +246,14 @@ def test_failed_stream_does_not_persist_partial_assistant_message():
     assert "event: error" in response.text
     messages = client.get("/api/sessions/interrupted-stream").json()["messages"]
     assert [item["role"] for item in messages] == ["user"]
+
+
+def test_stream_endpoint_requires_bearer_key_when_configured():
+    os.environ["V_APP_API_KEYS"] = json.dumps(
+        {"tenant-a": "tenant-a-secret-key-with-32-characters"}
+    )
+    response = client.post(
+        "/api/chat/stream",
+        json={"session_id": "protected", "message": "hello"},
+    )
+    assert response.status_code == 401
