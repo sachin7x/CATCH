@@ -1,7 +1,7 @@
 """OpenAI-compatible chat provider for vLLM, Ollama and gateway endpoints."""
+import os
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-import os
 from typing import Any
 
 
