@@ -47,7 +47,6 @@ showTargets  = input.bool(true, "Draw breakout TP / SL", group=groupCon)
 // ── Liquidity voids
 groupVoid = "04 · Liquidity Voids"
 voidAtrMult = input.float(1.0, "Minimum candle range / ATR", minval=0.1, step=0.1, group=groupVoid)
-voidVolMax  = input.float(0.80, "Maximum volume / average", minval=0.05, step=0.05, group=groupVoid)
 aggressiveVol = input.float(1.5, "Aggressive volume ratio", minval=1.0, step=0.1, group=groupVoid)
 maxVoids    = input.int(40, "Maximum active voids", minval=1, maxval=100, group=groupVoid)
 
@@ -205,6 +204,18 @@ isConsolidating = conMode == "Volatility Contraction" ? rangeHeight <= atr * con
 var float activeRangeHigh = na
 var float activeRangeLow = na
 var bool rangeArmed = false
+var int activeTradeDir = 0
+var float activeTradeStop = na
+var float activeTradeTp1 = na
+var float activeTradeTp2 = na
+var float activeTradeTp3 = na
+var bool tp1Done = false
+var bool tp2Done = false
+var bool tp3Done = false
+bool tp1HitEvent = false
+bool tp2HitEvent = false
+bool tp3HitEvent = false
+bool stopHitEvent = false
 if showConsolidate and isConsolidating and barReady
     activeRangeHigh := rangeHigh
     activeRangeLow := rangeLow
@@ -219,13 +230,44 @@ if bullBreakout or bearBreakout
     float t1 = entry + sign * h * target1
     float t2 = entry + sign * h * target2
     float t3 = entry + sign * h * target3
-    label.new(bar_index, close, bullBreakout ? "BULL BREAKOUT" : "BEAR BREAKOUT", style=bullBreakout ? label.style_label_up : label.style_label_down, color=bullBreakout ? color.teal : color.red, textcolor=color.white)
+    float rangeDelta = math.sum(nz(estimatedDelta[1]), conLen)
+    float rangeVolume = math.sum(nz(volume[1]), conLen)
+    float buyPct = rangeVolume > 0 ? math.max(0.0, math.min(100.0, (rangeVolume + rangeDelta) / (2.0 * rangeVolume) * 100.0)) : 50.0
+    float sellPct = 100.0 - buyPct
+    label.new(bar_index, close, (bullBreakout ? "BULL BREAKOUT" : "BEAR BREAKOUT") + "\nBuy " + str.tostring(buyPct, "#.0") + "% / Sell " + str.tostring(sellPct, "#.0") + "%", style=bullBreakout ? label.style_label_up : label.style_label_down, color=bullBreakout ? color.teal : color.red, textcolor=color.white)
+    activeTradeDir := bullBreakout ? 1 : -1
+    activeTradeStop := stop
+    activeTradeTp1 := t1
+    activeTradeTp2 := t2
+    activeTradeTp3 := t3
+    tp1Done := false
+    tp2Done := false
+    tp3Done := false
     if showTargets
         line.new(bar_index, stop, bar_index + 20, stop, color=color.red, style=line.style_dashed)
         line.new(bar_index, t1, bar_index + 20, t1, color=color.new(color.green, 15))
         line.new(bar_index, t2, bar_index + 20, t2, color=color.new(color.green, 35))
         line.new(bar_index, t3, bar_index + 20, t3, color=color.new(color.green, 55))
     rangeArmed := false
+
+// Track target and stop hits for the latest active breakout. If stop and target are crossed
+// in the same candle, the stop is conservatively given precedence.
+if activeTradeDir != 0 and barReady
+    bool stopTouched = activeTradeDir == 1 ? low <= activeTradeStop : high >= activeTradeStop
+    if stopTouched
+        stopHitEvent := true
+        activeTradeDir := 0
+    else
+        if not tp1Done and (activeTradeDir == 1 ? high >= activeTradeTp1 : low <= activeTradeTp1)
+            tp1Done := true
+            tp1HitEvent := true
+        if not tp2Done and (activeTradeDir == 1 ? high >= activeTradeTp2 : low <= activeTradeTp2)
+            tp2Done := true
+            tp2HitEvent := true
+        if not tp3Done and (activeTradeDir == 1 ? high >= activeTradeTp3 : low <= activeTradeTp3)
+            tp3Done := true
+            tp3HitEvent := true
+            activeTradeDir := 0
 
 // ── Liquidity voids: three-candle imbalance zones, volatility-normalized.
 bullVoidCandidate = showVoids and barReady and bullFvg and (low - high[2]) >= atr * voidAtrMult and not na(volRatio)
@@ -256,7 +298,8 @@ if voidCandidate
     float top = d == 1 ? low : low[2]
     float bot = d == 1 ? high[2] : high
     float mid = (top + bot) / 2.0
-    color vc = d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
+    bool aggressive = volRatio >= aggressiveVol
+    color vc = aggressive ? color.new(color.blue, 78) : d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
     box vb = box.new(bar_index - 2, top, bar_index + 1, bot, bgcolor=vc, border_color=color.new(d == 1 ? color.aqua : color.fuchsia, 30), extend=extend.right)
     array.push(voidBoxes, vb)
     array.push(voidTop, top)
@@ -377,6 +420,10 @@ alertcondition(bullBreakerEvent, "Bullish breaker created", "A bearish order blo
 alertcondition(bearBreakerEvent, "Bearish breaker created", "A bullish order block converted to a bearish breaker")
 alertcondition(bullBreakout, "Bullish consolidation breakout", "Bullish consolidation breakout confirmed")
 alertcondition(bearBreakout, "Bearish consolidation breakout", "Bearish consolidation breakout confirmed")
+alertcondition(tp1HitEvent, "Consolidation TP1 hit", "Active consolidation breakout reached TP1")
+alertcondition(tp2HitEvent, "Consolidation TP2 hit", "Active consolidation breakout reached TP2")
+alertcondition(tp3HitEvent, "Consolidation TP3 hit", "Active consolidation breakout reached TP3")
+alertcondition(stopHitEvent, "Consolidation stop loss hit", "Active consolidation breakout reached its stop loss")
 alertcondition(bullVoidEvent, "Bullish liquidity void candidate", "Bullish low-activity wide-range candle candidate")
 alertcondition(bearVoidEvent, "Bearish liquidity void candidate", "Bearish low-activity wide-range candle candidate")
 alertcondition(bullDiv, "Bullish CVD divergence (estimated)", "Bullish divergence on estimated candle-direction CVD")
@@ -390,6 +437,9 @@ if enableDynamicAlerts and barReady
         alert('{"engine":"CATCH Market Core","event":"bearish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_once_per_bar_close)
     if bullBreakout or bearBreakout
         alert('{"engine":"CATCH Market Core","event":"' + (bullBreakout ? "bullish_breakout" : "bearish_breakout") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+    if tp1HitEvent or tp2HitEvent or tp3HitEvent or stopHitEvent
+        string tradeEvent = stopHitEvent ? "consolidation_stop_loss_hit" : tp3HitEvent ? "consolidation_tp3_hit" : tp2HitEvent ? "consolidation_tp2_hit" : "consolidation_tp1_hit"
+        alert('{"engine":"CATCH Market Core","event":"' + tradeEvent + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
     if bullDiv or bearDiv
         alert('{"engine":"CATCH Market Core","event":"' + (bullDiv ? "bullish_cvd_divergence_estimated" : "bearish_cvd_divergence_estimated") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"cvd_quality":"candle_direction_estimate"}', alert.freq_once_per_bar_close)
     if sequenceComplete
