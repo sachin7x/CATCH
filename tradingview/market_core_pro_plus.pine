@@ -180,17 +180,18 @@ if array.size(obBoxes) > 0
         else if not extendZones
             box.set_right(bx, bar_index)
 
-// ── Optional overlap cleanup for same-direction breaker zones.
+// ── Documented overlap filter: remove a breaker when it overlaps an active order block.
 if removeOverlap and array.size(obBoxes) > 1
-    for i = array.size(obBoxes) - 1 to 1
+    for i = array.size(obBoxes) - 1 to 0
         if array.get(obIsBreaker, i)
-            for j = i - 1 to 0
-                if array.get(obIsBreaker, j) and array.get(obDir, i) == array.get(obDir, j)
+            bool overlapsActiveOb = false
+            for j = 0 to array.size(obBoxes) - 1
+                if j != i and not array.get(obIsBreaker, j)
                     bool overlaps = array.get(obUpper, i) >= array.get(obLower, j) and array.get(obUpper, j) >= array.get(obLower, i)
                     if overlaps
-                        // Keep the newer breaker and remove the older one.
-                        f_delete_ob(j)
-                        break
+                        overlapsActiveOb := true
+            if overlapsActiveOb
+                f_delete_ob(i)
 
 // ── Consolidation detection. All modes are explicit approximations, configurable by the user.
 rangeHigh = ta.highest(high, conLen)
