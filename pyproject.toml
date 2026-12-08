@@ -61,6 +61,9 @@ dependencies = [
     "wandb",
 ]
 
+[project.scripts]
+catch-market-core = "market_core.cli:main"
+
 [project.optional-dependencies]
 
 dev = [
@@ -177,7 +180,7 @@ ignore = [
 
 [tool.setuptools.packages.find]
 where   = ["."]
-include = ["rllm", "rllm.*"]
+include = ["rllm", "rllm.*", "market_core", "market_core.*"]
 
 [tool.setuptools.package-data]
 rllm = ["trainer/config/*.yaml"]
