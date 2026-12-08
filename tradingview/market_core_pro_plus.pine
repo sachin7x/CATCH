@@ -71,7 +71,27 @@ step1 = input.string("Bullish CVD divergence", "Step 1", options=["Disabled","Bu
 step2 = input.string("Bullish OB touch", "Step 2", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
 step3 = input.string("Bullish breakout", "Step 3", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
 step4 = input.string("Disabled", "Step 4", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step5 = input.string("Disabled", "Step 5", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step5 = input.string("Disabled", "Step 5 condition A", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step1b = input.string("Disabled", "Step 1 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step2b = input.string("Disabled", "Step 2 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step3b = input.string("Disabled", "Step 3 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step4b = input.string("Disabled", "Step 4 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step5b = input.string("Disabled", "Step 5 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+sequenceTimeFilter = input.bool(false, "Enable session filter", group=groupAlerts)
+sequenceSession = input.session("0000-2359", "Allowed session", group=groupAlerts)
+sequenceTimezone = input.string("Etc/UTC", "Session timezone (IANA)", group=groupAlerts)
+source1 = input.source(close, "External source 1", group=groupAlerts)
+source1Condition = input.string("Disabled", "Source 1 condition", options=["Disabled","Equal","Greater Than","Less Than","Crossing Over","Crossing Under","Crossing","True","False"], group=groupAlerts)
+source1Compare = input.float(0.0, "Source 1 comparison", group=groupAlerts)
+source1Step = input.int(1, "Source 1 step", minval=1, maxval=5, group=groupAlerts)
+source2 = input.source(close, "External source 2", group=groupAlerts)
+source2Condition = input.string("Disabled", "Source 2 condition", options=["Disabled","Equal","Greater Than","Less Than","Crossing Over","Crossing Under","Crossing","True","False"], group=groupAlerts)
+source2Compare = input.float(0.0, "Source 2 comparison", group=groupAlerts)
+source2Step = input.int(1, "Source 2 step", minval=1, maxval=5, group=groupAlerts)
+source3 = input.source(close, "External source 3", group=groupAlerts)
+source3Condition = input.string("Disabled", "Source 3 condition", options=["Disabled","Equal","Greater Than","Less Than","Crossing Over","Crossing Under","Crossing","True","False"], group=groupAlerts)
+source3Compare = input.float(0.0, "Source 3 comparison", group=groupAlerts)
+source3Step = input.int(1, "Source 3 step", minval=1, maxval=5, group=groupAlerts)
 
 // ── Common calculations
 atr = ta.atr(atrLen)
@@ -400,7 +420,7 @@ bearDiv := bearDiv and barReady
 plotshape(showCvdDiv and bullDiv, title="Bullish CVD divergence (estimated)", style=shape.labelup, location=location.belowbar, color=color.teal, text="CVD+", textcolor=color.white, offset=-pivotRight, size=size.tiny)
 plotshape(showCvdDiv and bearDiv, title="Bearish CVD divergence (estimated)", style=shape.labeldown, location=location.abovebar, color=color.red, text="CVD-", textcolor=color.white, offset=-pivotRight, size=size.tiny)
 
-// ── Five-step configurable sequence. One selected event per step; steps advance on later bars.
+// ── Five-step configurable sequence. Conditions assigned to the same step are ANDed on one candle.
 f_match(string selector) =>
     selector == "Disabled" ? false :
      selector == "Bullish CVD divergence" ? bullDiv :
@@ -412,20 +432,38 @@ f_match(string selector) =>
      selector == "Bullish void" ? bullVoidEvent :
      selector == "Bearish void" ? bearVoidEvent : false
 
+f_source_match(float src, string condition, float comparison) =>
+    condition == "Disabled" ? true :
+     condition == "Equal" ? src == comparison :
+     condition == "Greater Than" ? src > comparison :
+     condition == "Less Than" ? src < comparison :
+     condition == "Crossing Over" ? ta.crossover(src, comparison) :
+     condition == "Crossing Under" ? ta.crossunder(src, comparison) :
+     condition == "Crossing" ? ta.cross(src, comparison) :
+     condition == "True" ? src > 0 :
+     condition == "False" ? src <= 0 : false
+
 var int sequenceStep = 0
 var int sequenceStartBar = na
 bool sequenceComplete = false
-if sequenceEnabled and barReady
+bool sequenceSessionOk = not sequenceTimeFilter or not na(time(timeframe.period, sequenceSession, sequenceTimezone))
+if sequenceEnabled and barReady and sequenceSessionOk
     if sequenceStep > 0 and not na(sequenceStartBar) and bar_index - sequenceStartBar > sequenceMaxBars
         sequenceStep := 0
         sequenceStartBar := na
-    string currentSelector = sequenceStep == 0 ? step1 : sequenceStep == 1 ? step2 : sequenceStep == 2 ? step3 : sequenceStep == 3 ? step4 : step5
-    bool matched = f_match(currentSelector)
+    string currentSelectorA = sequenceStep == 0 ? step1 : sequenceStep == 1 ? step2 : sequenceStep == 2 ? step3 : sequenceStep == 3 ? step4 : step5
+    string currentSelectorB = sequenceStep == 0 ? step1b : sequenceStep == 1 ? step2b : sequenceStep == 2 ? step3b : sequenceStep == 3 ? step4b : step5b
+    bool primaryMatch = f_match(currentSelectorA)
+    bool secondaryMatch = currentSelectorB == "Disabled" or f_match(currentSelectorB)
+    bool externalMatch1 = source1Condition == "Disabled" or source1Step != sequenceStep + 1 or f_source_match(source1, source1Condition, source1Compare)
+    bool externalMatch2 = source2Condition == "Disabled" or source2Step != sequenceStep + 1 or f_source_match(source2, source2Condition, source2Compare)
+    bool externalMatch3 = source3Condition == "Disabled" or source3Step != sequenceStep + 1 or f_source_match(source3, source3Condition, source3Compare)
+    bool matched = primaryMatch and secondaryMatch and externalMatch1 and externalMatch2 and externalMatch3
     if matched
         if sequenceStep == 0
             sequenceStartBar := bar_index
         sequenceStep += 1
-        if sequenceStep >= 5 or (sequenceStep == 4 and step5 == "Disabled") or (sequenceStep == 3 and step4 == "Disabled")
+        if sequenceStep >= 5 or (sequenceStep == 4 and step5 == "Disabled" and step5b == "Disabled") or (sequenceStep == 3 and step4 == "Disabled" and step4b == "Disabled")
             sequenceComplete := true
             sequenceStep := 0
             sequenceStartBar := na
