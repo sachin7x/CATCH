@@ -183,9 +183,9 @@ if removeOverlap and array.size(obBoxes) > 1
 rangeHigh = ta.highest(high, conLen)
 rangeLow = ta.lowest(low, conLen)
 rangeHeight = rangeHigh - rangeLow
-efficiency = math.abs(close - close[conLen - 1]) / math.max(ta.sum(math.abs(ta.change(close)), conLen - 1), syminfo.mintick)
-touchHigh = ta.sum(high >= rangeHigh - atr * 0.15 ? 1.0 : 0.0, conLen)
-touchLow = ta.sum(low <= rangeLow + atr * 0.15 ? 1.0 : 0.0, conLen)
+efficiency = math.abs(close - close[conLen - 1]) / math.max(math.sum(math.abs(ta.change(close)), conLen - 1), syminfo.mintick)
+touchHigh = math.sum(high >= rangeHigh - atr * 0.15 ? 1.0 : 0.0, conLen)
+touchLow = math.sum(low <= rangeLow + atr * 0.15 ? 1.0 : 0.0, conLen)
 densityScore = touchHigh + touchLow
 isConsolidating = conMode == "Volatility Contraction" ? rangeHeight <= atr * conAtrMax : conMode == "Directional Efficiency" ? efficiency <= effMax : densityScore >= densityMin
 var float activeRangeHigh = na
@@ -220,13 +220,16 @@ var float[] voidTop = array.new_float()
 var float[] voidBot = array.new_float()
 var int[] voidDir = array.new_int()
 var int[] voidBorn = array.new_int()
+var line[] voidMidLines = array.new_line()
 f_delete_void(int idx) =>
     box.delete(array.get(voidBoxes, idx))
+    line.delete(array.get(voidMidLines, idx))
     array.remove(voidBoxes, idx)
     array.remove(voidTop, idx)
     array.remove(voidBot, idx)
     array.remove(voidDir, idx)
     array.remove(voidBorn, idx)
+    array.remove(voidMidLines, idx)
 if voidCandidate
     int d = close >= open ? 1 : -1
     color vc = d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
@@ -236,6 +239,8 @@ if voidCandidate
     array.push(voidBot, low)
     array.push(voidDir, d)
     array.push(voidBorn, bar_index)
+    line midLine = line.new(bar_index, (high + low) / 2.0, bar_index + 1, (high + low) / 2.0, color=color.new(color.gray, 55), style=line.style_dotted, extend=extend.right)
+    array.push(voidMidLines, midLine)
     bullVoidEvent := d == 1
     bearVoidEvent := d == -1
     if volRatio >= aggressiveVol
@@ -247,8 +252,6 @@ if array.size(voidBoxes) > 0
         float top = array.get(voidTop, i)
         float bot = array.get(voidBot, i)
         box vb = array.get(voidBoxes, i)
-        float midpoint = (top + bot) / 2.0
-        line.new(bar_index, midpoint, bar_index + 1, midpoint, color=color.new(color.gray, 75), style=line.style_dotted)
         // A void is considered fully mitigated when price traverses its entire original range.
         bool filled = low <= bot and high >= top
         if filled
