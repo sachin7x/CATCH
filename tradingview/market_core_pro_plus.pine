@@ -56,7 +56,9 @@ groupCvd = "05 · CVD Divergence (estimated)"
 cvdSmooth  = input.int(5, "CVD smoothing", minval=1, group=groupCvd)
 pivotLeft  = input.int(3, "Pivot left bars", minval=1, group=groupCvd)
 pivotRight = input.int(3, "Pivot right bars", minval=1, group=groupCvd)
+minPivotSpacing = input.int(5, "Minimum bars between pivots", minval=1, group=groupCvd)
 atrFilter  = input.float(0.0, "Minimum price pivot separation (ATR)", minval=0.0, step=0.1, group=groupCvd)
+showCvdLines = input.bool(true, "Draw divergence lines", group=groupCvd)
 
 // ── Alerts / sequences
 groupAlerts = "06 · Alerts & Sequence"
@@ -91,6 +93,8 @@ var float[] obLower = array.new_float()
 var int[] obDir = array.new_int()
 var bool[] obIsBreaker = array.new_bool()
 var bool[] obTouched = array.new_bool()
+var bool[] obInside = array.new_bool()
+var int[] obTouchCount = array.new_int()
 var int[] obBorn = array.new_int()
 
 f_delete_ob(int idx) =>
@@ -101,6 +105,8 @@ f_delete_ob(int idx) =>
     array.remove(obDir, idx)
     array.remove(obIsBreaker, idx)
     array.remove(obTouched, idx)
+    array.remove(obInside, idx)
+    array.remove(obTouchCount, idx)
     array.remove(obBorn, idx)
 
 f_add_ob(float top, float bottom, int direction) =>
@@ -112,6 +118,8 @@ f_add_ob(float top, float bottom, int direction) =>
     array.push(obDir, direction)
     array.push(obIsBreaker, false)
     array.push(obTouched, false)
+    array.push(obInside, false)
+    array.push(obTouchCount, 0)
     array.push(obBorn, bar_index)
     while array.size(obBoxes) > maxZones
         f_delete_ob(0)
@@ -139,15 +147,20 @@ if array.size(obBoxes) > 0
         int dir = array.get(obDir, i)
         bool isBr = array.get(obIsBreaker, i)
         bool touched = array.get(obTouched, i)
+        bool wasInside = array.get(obInside, i)
         box bx = array.get(obBoxes, i)
         bool intersects = high >= bot and low <= top
-        if bar_index > array.get(obBorn, i) and intersects and not touched
+        bool newTouch = bar_index > array.get(obBorn, i) and intersects and not wasInside
+        array.set(obInside, i, intersects)
+        if newTouch
             array.set(obTouched, i, true)
+            int touches = array.get(obTouchCount, i) + 1
+            array.set(obTouchCount, i, touches)
             if not isBr
                 bullObTouch := dir == 1
                 bearObTouch := dir == -1
             if showRetests
-                label.new(bar_index, dir == 1 ? top : bot, "RETEST", style=dir == 1 ? label.style_label_down : label.style_label_up, color=color.new(color.gray, 15), textcolor=color.white, size=size.tiny)
+                label.new(bar_index, dir == 1 ? top : bot, "RETEST " + str.tostring(touches), style=dir == 1 ? label.style_label_down : label.style_label_up, color=color.new(color.gray, 15), textcolor=color.white, size=size.tiny)
         // Breaker conversion is based on confirmed close beyond the far boundary.
         bool invalidBull = dir == 1 and not isBr and close < bot and barReady
         bool invalidBear = dir == -1 and not isBr and close > top and barReady
@@ -156,6 +169,7 @@ if array.size(obBoxes) > 0
             array.set(obDir, i, newDir)
             array.set(obIsBreaker, i, true)
             array.set(obTouched, i, false)
+            array.set(obInside, i, false)
             color c = newDir == 1 ? breakerBull : breakerBear
             box.set_bgcolor(bx, c)
             box.set_border_color(bx, newDir == 1 ? color.orange : color.blue)
@@ -213,34 +227,47 @@ if bullBreakout or bearBreakout
         line.new(bar_index, t3, bar_index + 20, t3, color=color.new(color.green, 55))
     rangeArmed := false
 
-// ── Liquidity void approximation: unusually wide candle with below-average volume.
-voidCandidate = showVoids and barReady and not na(volRatio) and (high - low) >= atr * voidAtrMult and (volRatio <= voidVolMax or volRatio >= aggressiveVol)
+// ── Liquidity voids: three-candle imbalance zones, volatility-normalized.
+bullVoidCandidate = showVoids and barReady and bullFvg and (low - high[2]) >= atr * voidAtrMult and not na(volRatio)
+bearVoidCandidate = showVoids and barReady and bearFvg and (low[2] - high) >= atr * voidAtrMult and not na(volRatio)
+voidCandidate = bullVoidCandidate or bearVoidCandidate
 var box[] voidBoxes = array.new_box()
 var float[] voidTop = array.new_float()
 var float[] voidBot = array.new_float()
+var float[] voidFill = array.new_float()
 var int[] voidDir = array.new_int()
 var int[] voidBorn = array.new_int()
 var line[] voidMidLines = array.new_line()
+var label[] voidLabels = array.new_label()
 f_delete_void(int idx) =>
     box.delete(array.get(voidBoxes, idx))
     line.delete(array.get(voidMidLines, idx))
     array.remove(voidBoxes, idx)
     array.remove(voidTop, idx)
     array.remove(voidBot, idx)
+    array.remove(voidFill, idx)
     array.remove(voidDir, idx)
     array.remove(voidBorn, idx)
     array.remove(voidMidLines, idx)
+    label.delete(array.get(voidLabels, idx))
+    array.remove(voidLabels, idx)
 if voidCandidate
-    int d = close >= open ? 1 : -1
+    int d = bullVoidCandidate ? 1 : -1
+    float top = d == 1 ? low : low[2]
+    float bot = d == 1 ? high[2] : high
+    float mid = (top + bot) / 2.0
     color vc = d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
-    box vb = box.new(bar_index, high, bar_index + 1, low, bgcolor=vc, border_color=color.new(d == 1 ? color.aqua : color.fuchsia, 30), extend=extend.right)
+    box vb = box.new(bar_index - 2, top, bar_index + 1, bot, bgcolor=vc, border_color=color.new(d == 1 ? color.aqua : color.fuchsia, 30), extend=extend.right)
     array.push(voidBoxes, vb)
-    array.push(voidTop, high)
-    array.push(voidBot, low)
+    array.push(voidTop, top)
+    array.push(voidBot, bot)
+    array.push(voidFill, 0.0)
     array.push(voidDir, d)
     array.push(voidBorn, bar_index)
-    line midLine = line.new(bar_index, (high + low) / 2.0, bar_index + 1, (high + low) / 2.0, color=color.new(color.gray, 55), style=line.style_dotted, extend=extend.right)
+    line midLine = line.new(bar_index, mid, bar_index + 1, mid, color=color.new(color.gray, 55), style=line.style_dotted, extend=extend.right)
     array.push(voidMidLines, midLine)
+    label vl = label.new(bar_index, mid, "", style=label.style_label_left, color=color.new(color.black, 65), textcolor=color.white, size=size.tiny)
+    array.push(voidLabels, vl)
     bullVoidEvent := d == 1
     bearVoidEvent := d == -1
     if volRatio >= aggressiveVol
@@ -251,11 +278,24 @@ if array.size(voidBoxes) > 0
     for i = array.size(voidBoxes) - 1 to 0
         float top = array.get(voidTop, i)
         float bot = array.get(voidBot, i)
+        float priorFill = array.get(voidFill, i)
+        int d = array.get(voidDir, i)
         box vb = array.get(voidBoxes, i)
-        // A void is considered fully mitigated when price traverses its entire original range.
-        bool filled = low <= bot and high >= top
+        float height = math.max(top - bot, syminfo.mintick)
+        float depth = d == 1 ? math.max(0.0, top - math.max(low, bot)) : math.max(0.0, math.min(high, top) - bot)
+        float fillPct = math.max(priorFill, math.min(1.0, depth / height))
+        array.set(voidFill, i, fillPct)
+        float remainingTop = d == 1 ? top - height * fillPct : top
+        float remainingBot = d == 1 ? bot : bot + height * fillPct
+        box.set_top(vb, remainingTop)
+        box.set_bottom(vb, remainingBot)
+        label vl = array.get(voidLabels, i)
+        int age = bar_index - array.get(voidBorn, i)
+        float sizePct = height / math.max(math.abs((top + bot) / 2.0), syminfo.mintick) * 100.0
+        label.set_xy(vl, bar_index, (top + bot) / 2.0)
+        label.set_text(vl, str.tostring(sizePct, "#.##") + "% | " + str.tostring(fillPct * 100.0, "#") + "% filled | " + str.tostring(age) + " bars")
+        bool filled = fillPct >= 0.999
         if filled
-            box.set_bgcolor(vb, color.new(color.gray, 92))
             box.set_extend(vb, extend.none)
             box.set_right(vb, bar_index)
             f_delete_void(i)
@@ -267,22 +307,32 @@ cvdPL = ta.pivotlow(cvdLine, pivotLeft, pivotRight)
 cvdPH = ta.pivothigh(cvdLine, pivotLeft, pivotRight)
 var float prevPriceLow = na
 var float prevCvdLow = na
+var int prevPriceLowBar = na
 var float prevPriceHigh = na
 var float prevCvdHigh = na
+var int prevPriceHighBar = na
 bullDiv = false
 bearDiv = false
 if not na(pricePL)
     float cvdAtPriceLow = cvdLine[pivotRight]
     float priceDistance = na(prevPriceLow) ? na : math.abs(pricePL - prevPriceLow)
-    bullDiv := not na(prevPriceLow) and not na(prevCvdLow) and pricePL < prevPriceLow and cvdAtPriceLow > prevCvdLow and (atrFilter == 0 or priceDistance >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    int pivotBar = bar_index - pivotRight
+    bullDiv := not na(prevPriceLow) and not na(prevCvdLow) and not na(prevPriceLowBar) and pivotBar - prevPriceLowBar >= minPivotSpacing and pricePL < prevPriceLow and cvdAtPriceLow > prevCvdLow and (atrFilter == 0 or priceDistance >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    if bullDiv and showCvdLines
+        line.new(prevPriceLowBar, prevPriceLow, pivotBar, pricePL, xloc=xloc.bar_index, color=color.teal, width=2)
     prevPriceLow := pricePL
     prevCvdLow := cvdAtPriceLow
+    prevPriceLowBar := pivotBar
 if not na(pricePH)
     float cvdAtPriceHigh = cvdLine[pivotRight]
     float priceDistanceH = na(prevPriceHigh) ? na : math.abs(pricePH - prevPriceHigh)
-    bearDiv := not na(prevPriceHigh) and not na(prevCvdHigh) and pricePH > prevPriceHigh and cvdAtPriceHigh < prevCvdHigh and (atrFilter == 0 or priceDistanceH >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    int pivotBarH = bar_index - pivotRight
+    bearDiv := not na(prevPriceHigh) and not na(prevCvdHigh) and not na(prevPriceHighBar) and pivotBarH - prevPriceHighBar >= minPivotSpacing and pricePH > prevPriceHigh and cvdAtPriceHigh < prevCvdHigh and (atrFilter == 0 or priceDistanceH >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    if bearDiv and showCvdLines
+        line.new(prevPriceHighBar, prevPriceHigh, pivotBarH, pricePH, xloc=xloc.bar_index, color=color.red, width=2)
     prevPriceHigh := pricePH
     prevCvdHigh := cvdAtPriceHigh
+    prevPriceHighBar := pivotBarH
 bullDiv := bullDiv and barReady
 bearDiv := bearDiv and barReady
 plotshape(showCvdDiv and bullDiv, title="Bullish CVD divergence (estimated)", style=shape.labelup, location=location.belowbar, color=color.teal, text="CVD+", textcolor=color.white, offset=-pivotRight, size=size.tiny)
