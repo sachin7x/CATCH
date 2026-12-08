@@ -16,7 +16,7 @@ def test_volume_qualified_fvg_order_block():
     assert (z.upper,z.lower)==(12,11)
 
 def test_breaker_conversion():
-    e=MarketCoreEngine(MarketCoreConfig(volume_length=2,order_block_volume_ratio=.1,enable_liquidity_voids=False))
+    e=MarketCoreEngine(MarketCoreConfig(volume_length=2,order_block_volume_ratio=.1,enable_liquidity_voids=False,remove_overlapping_breakers=False))
     r=e.replay([bar(0,10,11,9,10),bar(1,10,11,9,10),bar(2,12,14,12,13),bar(3,10,11,9,10),bar(4,10,10.5,8,8.5)])
     assert any("bearish_breaker_created" in x.event_names() for x in r)
     assert any(z.kind=="breaker" and z.direction=="bearish" for z in r[-1].zones)
