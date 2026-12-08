@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from math import isfinite
 from typing import Any, Literal
 
 Direction = Literal["bullish", "bearish"]
@@ -20,6 +21,10 @@ class Candle:
     sell_volume: float | None = None
 
     def __post_init__(self):
+        if self.timestamp.tzinfo is None or self.timestamp.utcoffset() is None:
+            raise ValueError("timestamp must be timezone-aware")
+        if not all(isfinite(float(x)) for x in (self.open, self.high, self.low, self.close, self.volume)):
+            raise ValueError("OHLCV values must be finite")
         if self.high < max(self.open, self.close, self.low) or self.low > min(self.open, self.close, self.high):
             raise ValueError("invalid OHLC bounds")
         if self.volume < 0:
