@@ -527,20 +527,31 @@ alertcondition(sequenceComplete, "Custom sequence complete", "Configured CATCH M
 
 if enableDynamicAlerts and barReady
     if newBullOb
-        alert('{"engine":"CATCH Market Core","event":"bullish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"bullish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_all)
     if newBearOb
-        alert('{"engine":"CATCH Market Core","event":"bearish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"bearish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_all)
+    if bullObTouch or bearObTouch
+        alert('{"engine":"CATCH Market Core","event":"' + (bullObTouch ? "bullish_ob_touch" : "bearish_ob_touch") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if bullBreakerEvent or bearBreakerEvent
+        alert('{"engine":"CATCH Market Core","event":"' + (bullBreakerEvent ? "bullish_breaker_created" : "bearish_breaker_created") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
     if bullBreakout or bearBreakout
-        alert('{"engine":"CATCH Market Core","event":"' + (bullBreakout ? "bullish_breakout" : "bearish_breakout") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
-    if tp1HitEvent or tp2HitEvent or tp3HitEvent or stopHitEvent
-        string tradeEvent = stopHitEvent ? "consolidation_stop_loss_hit" : tp3HitEvent ? "consolidation_tp3_hit" : tp2HitEvent ? "consolidation_tp2_hit" : "consolidation_tp1_hit"
-        alert('{"engine":"CATCH Market Core","event":"' + tradeEvent + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"' + (bullBreakout ? "bullish_breakout" : "bearish_breakout") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if tp1HitEvent
+        alert('{"engine":"CATCH Market Core","event":"consolidation_tp1_hit","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if tp2HitEvent
+        alert('{"engine":"CATCH Market Core","event":"consolidation_tp2_hit","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if tp3HitEvent
+        alert('{"engine":"CATCH Market Core","event":"consolidation_tp3_hit","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if stopHitEvent
+        alert('{"engine":"CATCH Market Core","event":"consolidation_stop_loss_hit","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
+    if bullVoidEvent or bearVoidEvent
+        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidEvent ? "bullish_void_created" : "bearish_void_created") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
     if bullVoidRetestEvent or bearVoidRetestEvent
-        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidRetestEvent ? "bullish_void_retest" : "bearish_void_retest") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidRetestEvent ? "bullish_void_retest" : "bearish_void_retest") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
     if bullVoidFillThresholdEvent or bearVoidFillThresholdEvent
-        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidFillThresholdEvent ? "bullish_void_fill_threshold" : "bearish_void_fill_threshold") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidFillThresholdEvent ? "bullish_void_fill_threshold" : "bearish_void_fill_threshold") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_all)
     if bullDiv or bearDiv
-        alert('{"engine":"CATCH Market Core","event":"' + (bullDiv ? "bullish_cvd_divergence_estimated" : "bearish_cvd_divergence_estimated") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"cvd_quality":"candle_direction_estimate"}', alert.freq_once_per_bar_close)
+        alert('{"engine":"CATCH Market Core","event":"' + (bullDiv ? "bullish_cvd_divergence_estimated" : "bearish_cvd_divergence_estimated") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"cvd_quality":"candle_direction_estimate"}', alert.freq_all)
     if sequenceComplete
         alert('{"engine":"CATCH Market Core","event":"custom_sequence_complete","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '"}', alert.freq_once_per_bar_close)
 
