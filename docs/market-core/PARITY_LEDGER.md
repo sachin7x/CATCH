@@ -32,9 +32,9 @@ This ledger separates documented product behavior from implementation choices an
 | Aggressive voids | Highlight at 1.5x average volume | Current-bar volume ratio >= configurable 1.5 default | D / I | Partial: exact volume baseline and aggregation unresolved |
 | CVD | Aggressive buy minus aggressive sell volume; smoothed pivot divergence | Candle-direction volume estimate, EMA smoothing, pivot divergence and spacing | D / I | Partial: not true aggressor-side CVD |
 | Unified alerts | Module-specific selectors through one Any alert() call; OB, breaker, breakout, TP/SL, void, CVD events | alertcondition set and partial dynamic JSON alerts | D | Partial: full module dropdown matrix and message-template placeholders missing |
-| Custom step alerts | Up to five steps; same-step AND conditions on same candle; sequential steps on later candles | Five sequential single-condition selectors | D | Partial: same-step AND grouping not implemented |
-| External sources | Three external series with comparison operators and step assignment | Not implemented | D | Blocked |
-| Session/time filter | Timezone-aware session filter for sequence evaluation | Not implemented | D | Blocked |
+| Custom step alerts | Up to five steps; same-step AND conditions on same candle; sequential steps on later candles | Five sequential steps, optional second same-bar event per step, external-source conditions can be assigned to a step | D / I | Partial: step grouping and external-only steps implemented; step-gap handling and full event matrix need validation |
+| External sources | Three external series with comparison operators and step assignment | Three Pine input.source series with equality, greater/less, cross and boolean predicates; each assigned to a step | D / I | Partial: no explicit missing/stale source policy or cross-symbol/timeframe normalization |
+| Session/time filter | Timezone-aware session filter for sequence evaluation | Pine session input plus IANA timezone string gates sequence evaluation | D / I | Partial: DST/session edge cases and chart-timeframe behavior need TradingView fixtures |
 | Reference visuals | Zone colors, activity bars, labels, target ticks and sequence tracker | Basic zones, labels, target lines and dashboard | D / I | Partial: full layout/style parity not validated |
 
 ## Source references
