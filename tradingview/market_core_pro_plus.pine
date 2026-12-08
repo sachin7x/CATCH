@@ -214,7 +214,7 @@ if bullBreakout or bearBreakout
     rangeArmed := false
 
 // ── Liquidity void approximation: unusually wide candle with below-average volume.
-voidCandidate = showVoids and barReady and not na(volRatio) and (high - low) >= atr * voidAtrMult and volRatio <= voidVolMax
+voidCandidate = showVoids and barReady and not na(volRatio) and (high - low) >= atr * voidAtrMult and (volRatio <= voidVolMax or volRatio >= aggressiveVol)
 var box[] voidBoxes = array.new_box()
 var float[] voidTop = array.new_float()
 var float[] voidBot = array.new_float()
@@ -268,16 +268,18 @@ var float prevPriceHigh = na
 var float prevCvdHigh = na
 bullDiv = false
 bearDiv = false
-if not na(pricePL) and not na(cvdPL)
+if not na(pricePL)
+    float cvdAtPriceLow = cvdLine[pivotRight]
     float priceDistance = na(prevPriceLow) ? na : math.abs(pricePL - prevPriceLow)
-    bullDiv := not na(prevPriceLow) and not na(prevCvdLow) and pricePL < prevPriceLow and cvdPL > prevCvdLow and (atrFilter == 0 or priceDistance >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    bullDiv := not na(prevPriceLow) and not na(prevCvdLow) and pricePL < prevPriceLow and cvdAtPriceLow > prevCvdLow and (atrFilter == 0 or priceDistance >= ta.atr(atrLen)[pivotRight] * atrFilter)
     prevPriceLow := pricePL
-    prevCvdLow := cvdPL
-if not na(pricePH) and not na(cvdPH)
+    prevCvdLow := cvdAtPriceLow
+if not na(pricePH)
+    float cvdAtPriceHigh = cvdLine[pivotRight]
     float priceDistanceH = na(prevPriceHigh) ? na : math.abs(pricePH - prevPriceHigh)
-    bearDiv := not na(prevPriceHigh) and not na(prevCvdHigh) and pricePH > prevPriceHigh and cvdPH < prevCvdHigh and (atrFilter == 0 or priceDistanceH >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    bearDiv := not na(prevPriceHigh) and not na(prevCvdHigh) and pricePH > prevPriceHigh and cvdAtPriceHigh < prevCvdHigh and (atrFilter == 0 or priceDistanceH >= ta.atr(atrLen)[pivotRight] * atrFilter)
     prevPriceHigh := pricePH
-    prevCvdHigh := cvdPH
+    prevCvdHigh := cvdAtPriceHigh
 bullDiv := bullDiv and barReady
 bearDiv := bearDiv and barReady
 plotshape(showCvdDiv and bullDiv, title="Bullish CVD divergence (estimated)", style=shape.labelup, location=location.belowbar, color=color.teal, text="CVD+", textcolor=color.white, offset=-pivotRight, size=size.tiny)
