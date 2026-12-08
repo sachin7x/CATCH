@@ -145,7 +145,7 @@ class MarketCoreEngine:
         if not steps or not self._session_ok(c):return
         if self.sequence_step and self.sequence_start is not None and i-self.sequence_start>self.config.sequence_max_bars:
             self.sequence_step=0;self.sequence_start=None
-        while self.sequence_step<len(steps) and not steps[self.sequence_step].get("conditions"):self.sequence_step+=1
+        while self.sequence_step<len(steps) and not (steps[self.sequence_step].get("conditions") or steps[self.sequence_step].get("external")):self.sequence_step+=1
         if self.sequence_step>=len(steps):self.sequence_step=0;self.sequence_start=None;return
         step=steps[self.sequence_step]
         matched=all(conditions.get(name,False) for name in step["conditions"])
@@ -153,7 +153,7 @@ class MarketCoreEngine:
         if matched:
             if self.sequence_start is None:self.sequence_start=i
             self.sequence_step+=1
-            while self.sequence_step<len(steps) and not steps[self.sequence_step].get("conditions"):self.sequence_step+=1
+            while self.sequence_step<len(steps) and not (steps[self.sequence_step].get("conditions") or steps[self.sequence_step].get("external")):self.sequence_step+=1
             if self.sequence_step>=len(steps):
                 out.append(self._event(c,i,"custom_sequence_complete",c.close));self.sequence_step=0;self.sequence_start=None
 
