@@ -19,7 +19,7 @@ This ledger separates documented product behavior from implementation choices an
 
 | Feature | Publicly described behavior | Current CATCH implementation | Confidence | Status / gap |
 |---|---|---|---|---|
-| FVG | Three-candle imbalance gaps; volume associated with the gap; bullish/bearish zones | Conventional three-candle wick-gap boundaries; current-bar volume ratio used for qualification | D / I | Partial: gap-volume aggregation and exact qualification are unresolved |
+| FVG | Three-candle imbalance gaps; volume associated with the gap; bullish/bearish zones | Conventional three-candle wick-gap boundaries; three-bar formation-volume ratio proxy used for qualification | D / I | Partial: gap-volume aggregation and exact qualification are unresolved |
 | Order-block calculation modes | Volume, Price Action, Beluga Peak | One volume-qualified FVG-derived zone path | D / U | Blocked: modes are not all implemented; Beluga Peak is proprietary/undisclosed |
 | Order-block activity | Buy/sell activity bars, total volume, delta, age, rating | Candle-direction volume proxy exists; no faithful per-zone activity bar, volume share or rating | D / I | Partial |
 | Order-block lifecycle | Age, retests, close-through conversion to breaker | Age and outside-to-inside retest count; close-through breaker conversion | D / I | Partial: exact mitigation modes and lifecycle are unresolved |
@@ -27,7 +27,7 @@ This ledger separates documented product behavior from implementation choices an
 | Consolidation modes | Volatility Contraction, Directional Efficiency, Structural Density | Configurable approximations of all three | D / I | Partial: exact formula, buffer and range qualification are undisclosed |
 | Consolidation delta | Buy/sell split within the range; breakout direction and delta variants | Candle-direction volume proxy over the preceding range | D / I | Partial: not aggressor-side delta |
 | Breakout targets | Three range-height targets, default 0.5x / 1.0x / 1.5x; stop at opposite range side | Three configurable targets and opposite-side stop; hit events | D | Partial: exact target anchor and ambiguous intrabar ordering need reference validation |
-| Liquidity void detection | Volatility-normalized imbalance zones; up to 40 active | Three-candle gap with ATR threshold; configurable cap up to 50 | D / I | Partial: exact void candidate pattern and volatility estimator unresolved |
+| Liquidity void detection | Volatility-normalized imbalance zones; up to 40 active | Three-candle gap with ATR threshold; three-bar formation-volume ratio proxy for aggressive highlight; configurable cap up to 50 | D / I | Partial: exact void candidate pattern and volatility estimator unresolved |
 | Void metrics | Size %, fill %, age, 50% midpoint | Size %, monotonic partial fill, age and optional midpoint | D / I | Partial: directional fill convention inferred |
 | Aggressive voids | Highlight at 1.5x average volume | Current-bar volume ratio >= configurable 1.5 default | D / I | Partial: exact volume baseline and aggregation unresolved |
 | CVD | Aggressive buy minus aggressive sell volume; smoothed pivot divergence | Candle-direction volume estimate, EMA smoothing, pivot divergence and spacing | D / I | Partial: not true aggressor-side CVD |
