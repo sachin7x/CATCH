@@ -46,9 +46,12 @@ showTargets  = input.bool(true, "Draw breakout TP / SL", group=groupCon)
 
 // ── Liquidity voids
 groupVoid = "04 · Liquidity Voids"
-voidAtrMult = input.float(1.0, "Minimum candle range / ATR", minval=0.1, step=0.1, group=groupVoid)
+voidAtrMult = input.float(1.0, "Minimum imbalance size / ATR", minval=0.1, step=0.1, group=groupVoid)
 aggressiveVol = input.float(1.5, "Aggressive volume ratio", minval=1.0, step=0.1, group=groupVoid)
-maxVoids    = input.int(40, "Maximum active voids", minval=1, maxval=100, group=groupVoid)
+voidFillAlertPct = input.float(20.0, "Void fill alert threshold (%)", minval=10.0, maxval=100.0, step=10.0, group=groupVoid)
+showVoidMetrics = input.bool(true, "Show size, fill and age labels", group=groupVoid)
+showVoidMidpoint = input.bool(true, "Show 50% midpoint", group=groupVoid)
+maxVoids    = input.int(40, "Maximum active voids", minval=1, maxval=50, group=groupVoid)
 
 // ── CVD
 groupCvd = "05 · CVD Divergence (estimated)"
@@ -137,6 +140,10 @@ bool bullBreakerEvent = false
 bool bearBreakerEvent = false
 bool bullVoidEvent = false
 bool bearVoidEvent = false
+bool bullVoidRetestEvent = false
+bool bearVoidRetestEvent = false
+bool bullVoidFillThresholdEvent = false
+bool bearVoidFillThresholdEvent = false
 
 // Update zone lifecycle. A close through an original zone converts it into an opposite-side breaker.
 if array.size(obBoxes) > 0
@@ -159,11 +166,12 @@ if array.size(obBoxes) > 0
                 bullObTouch := dir == 1
                 bearObTouch := dir == -1
             if showRetests
-                label.new(bar_index, dir == 1 ? top : bot, "RETEST " + str.tostring(touches), style=dir == 1 ? label.style_label_down : label.style_label_up, color=color.new(color.gray, 15), textcolor=color.white, size=size.tiny)
+                int zoneAge = bar_index - array.get(obBorn, i)
+                label.new(bar_index, dir == 1 ? top : bot, "RETEST " + str.tostring(touches) + " · " + str.tostring(zoneAge) + " bars", style=dir == 1 ? label.style_label_down : label.style_label_up, color=color.new(color.gray, 15), textcolor=color.white, size=size.tiny)
         // Breaker conversion is based on confirmed close beyond the far boundary.
         bool invalidBull = dir == 1 and not isBr and close < bot and barReady
         bool invalidBear = dir == -1 and not isBr and close > top and barReady
-        if invalidBull or invalidBear
+        if (invalidBull or invalidBear) and showBreakers
             int newDir = invalidBull ? -1 : 1
             array.set(obDir, i, newDir)
             array.set(obIsBreaker, i, true)
@@ -206,6 +214,7 @@ var float activeRangeHigh = na
 var float activeRangeLow = na
 var bool rangeArmed = false
 var int activeTradeDir = 0
+var int activeTradeEntryBar = na
 var float activeTradeStop = na
 var float activeTradeTp1 = na
 var float activeTradeTp2 = na
@@ -237,6 +246,7 @@ if bullBreakout or bearBreakout
     float sellPct = 100.0 - buyPct
     label.new(bar_index, close, (bullBreakout ? "BULL BREAKOUT" : "BEAR BREAKOUT") + "\nBuy " + str.tostring(buyPct, "#.0") + "% / Sell " + str.tostring(sellPct, "#.0") + "%", style=bullBreakout ? label.style_label_up : label.style_label_down, color=bullBreakout ? color.teal : color.red, textcolor=color.white)
     activeTradeDir := bullBreakout ? 1 : -1
+    activeTradeEntryBar := bar_index
     activeTradeStop := stop
     activeTradeTp1 := t1
     activeTradeTp2 := t2
@@ -253,7 +263,7 @@ if bullBreakout or bearBreakout
 
 // Track target and stop hits for the latest active breakout. If stop and target are crossed
 // in the same candle, the stop is conservatively given precedence.
-if activeTradeDir != 0 and barReady
+if activeTradeDir != 0 and barReady and bar_index > activeTradeEntryBar
     bool stopTouched = activeTradeDir == 1 ? low <= activeTradeStop : high >= activeTradeStop
     if stopTouched
         stopHitEvent := true
@@ -308,7 +318,7 @@ if voidCandidate
     array.push(voidFill, 0.0)
     array.push(voidDir, d)
     array.push(voidBorn, bar_index)
-    line midLine = line.new(bar_index, mid, bar_index + 1, mid, color=color.new(color.gray, 55), style=line.style_dotted, extend=extend.right)
+    line midLine = line.new(bar_index, mid, bar_index + 1, mid, color=showVoidMidpoint ? color.new(color.gray, 55) : color.new(color.gray, 100), style=line.style_dotted, extend=extend.right)
     array.push(voidMidLines, midLine)
     label vl = label.new(bar_index, mid, "", style=label.style_label_left, color=color.new(color.black, 65), textcolor=color.white, size=size.tiny)
     array.push(voidLabels, vl)
@@ -328,6 +338,14 @@ if array.size(voidBoxes) > 0
         float height = math.max(top - bot, syminfo.mintick)
         float depth = d == 1 ? math.max(0.0, top - math.max(low, bot)) : math.max(0.0, math.min(high, top) - bot)
         float fillPct = math.max(priorFill, math.min(1.0, depth / height))
+        bool enteredThisBar = fillPct > priorFill and fillPct > 0
+        bool crossedFillThreshold = priorFill * 100.0 < voidFillAlertPct and fillPct * 100.0 >= voidFillAlertPct
+        if enteredThisBar
+            bullVoidRetestEvent := bullVoidRetestEvent or d == 1
+            bearVoidRetestEvent := bearVoidRetestEvent or d == -1
+        if crossedFillThreshold
+            bullVoidFillThresholdEvent := bullVoidFillThresholdEvent or d == 1
+            bearVoidFillThresholdEvent := bearVoidFillThresholdEvent or d == -1
         array.set(voidFill, i, fillPct)
         float remainingTop = d == 1 ? top - height * fillPct : top
         float remainingBot = d == 1 ? bot : bot + height * fillPct
@@ -337,7 +355,7 @@ if array.size(voidBoxes) > 0
         int age = bar_index - array.get(voidBorn, i)
         float sizePct = height / math.max(math.abs((top + bot) / 2.0), syminfo.mintick) * 100.0
         label.set_xy(vl, bar_index, (top + bot) / 2.0)
-        label.set_text(vl, str.tostring(sizePct, "#.##") + "% | " + str.tostring(fillPct * 100.0, "#") + "% filled | " + str.tostring(age) + " bars")
+        label.set_text(vl, showVoidMetrics ? str.tostring(sizePct, "#.##") + "% | " + str.tostring(fillPct * 100.0, "#") + "% filled | " + str.tostring(age) + " bars" : "")
         bool filled = fillPct >= 0.999
         if filled
             box.set_extend(vb, extend.none)
@@ -425,8 +443,12 @@ alertcondition(tp1HitEvent, "Consolidation TP1 hit", "Active consolidation break
 alertcondition(tp2HitEvent, "Consolidation TP2 hit", "Active consolidation breakout reached TP2")
 alertcondition(tp3HitEvent, "Consolidation TP3 hit", "Active consolidation breakout reached TP3")
 alertcondition(stopHitEvent, "Consolidation stop loss hit", "Active consolidation breakout reached its stop loss")
-alertcondition(bullVoidEvent, "Bullish liquidity void candidate", "Bullish low-activity wide-range candle candidate")
-alertcondition(bearVoidEvent, "Bearish liquidity void candidate", "Bearish low-activity wide-range candle candidate")
+alertcondition(bullVoidEvent, "Bullish liquidity void candidate", "Bullish three-candle imbalance void candidate")
+alertcondition(bearVoidEvent, "Bearish liquidity void candidate", "Bearish three-candle imbalance void candidate")
+alertcondition(bullVoidRetestEvent, "Bullish void retest", "Price has started mitigating a bullish liquidity void")
+alertcondition(bearVoidRetestEvent, "Bearish void retest", "Price has started mitigating a bearish liquidity void")
+alertcondition(bullVoidFillThresholdEvent, "Bullish void fill threshold", "A bullish liquidity void crossed the configured fill threshold")
+alertcondition(bearVoidFillThresholdEvent, "Bearish void fill threshold", "A bearish liquidity void crossed the configured fill threshold")
 alertcondition(bullDiv, "Bullish CVD divergence (estimated)", "Bullish divergence on estimated candle-direction CVD")
 alertcondition(bearDiv, "Bearish CVD divergence (estimated)", "Bearish divergence on estimated candle-direction CVD")
 alertcondition(sequenceComplete, "Custom sequence complete", "Configured CATCH Market Core sequence completed")
@@ -441,6 +463,10 @@ if enableDynamicAlerts and barReady
     if tp1HitEvent or tp2HitEvent or tp3HitEvent or stopHitEvent
         string tradeEvent = stopHitEvent ? "consolidation_stop_loss_hit" : tp3HitEvent ? "consolidation_tp3_hit" : tp2HitEvent ? "consolidation_tp2_hit" : "consolidation_tp1_hit"
         alert('{"engine":"CATCH Market Core","event":"' + tradeEvent + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+    if bullVoidRetestEvent or bearVoidRetestEvent
+        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidRetestEvent ? "bullish_void_retest" : "bearish_void_retest") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+    if bullVoidFillThresholdEvent or bearVoidFillThresholdEvent
+        alert('{"engine":"CATCH Market Core","event":"' + (bullVoidFillThresholdEvent ? "bullish_void_fill_threshold" : "bearish_void_fill_threshold") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
     if bullDiv or bearDiv
         alert('{"engine":"CATCH Market Core","event":"' + (bullDiv ? "bullish_cvd_divergence_estimated" : "bearish_cvd_divergence_estimated") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"cvd_quality":"candle_direction_estimate"}', alert.freq_once_per_bar_close)
     if sequenceComplete
