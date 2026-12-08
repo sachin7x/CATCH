@@ -1,0 +1,359 @@
+//@version=6
+indicator("CATCH Market Core PRO+ (Independent)", shorttitle="CATCH Market Core", overlay=true, max_boxes_count=300, max_lines_count=300, max_labels_count=300)
+
+// ============================================================================
+// CATCH Market Core PRO+
+// Independent implementation of publicly described concepts.
+// NOT affiliated with BigBeluga. Not an exact clone of proprietary Pine logic.
+// Candle-direction volume and CVD are estimates, not true aggressor-side delta.
+// ============================================================================
+
+// ── General
+groupGeneral = "01 · General"
+showFvgOb       = input.bool(true, "FVG / Order-block zones", group=groupGeneral)
+showBreakers    = input.bool(true, "Breaker zones", group=groupGeneral)
+showConsolidate = input.bool(true, "Consolidation breakouts", group=groupGeneral)
+showVoids       = input.bool(true, "Liquidity voids", group=groupGeneral)
+showCvdDiv      = input.bool(true, "CVD divergence", group=groupGeneral)
+showDashboard   = input.bool(true, "Status dashboard", group=groupGeneral)
+confirmedOnly   = input.bool(true, "Confirm signals on closed bars", group=groupGeneral)
+
+// ── Volume / FVG / order blocks
+groupOB = "02 · FVG & Order Blocks"
+volLen       = input.int(20, "Volume average length", minval=2, group=groupOB)
+obVolRatio   = input.float(1.20, "Minimum volume ratio", minval=0.1, step=0.05, group=groupOB)
+maxZones     = input.int(20, "Maximum active zones", minval=1, maxval=80, group=groupOB)
+extendZones  = input.bool(true, "Extend active zones", group=groupOB)
+showRetests  = input.bool(true, "Mark first touch / retests", group=groupOB)
+bullColor    = input.color(color.new(color.teal, 83), "Bullish zone", group=groupOB)
+bearColor    = input.color(color.new(color.red, 84), "Bearish zone", group=groupOB)
+breakerBull  = input.color(color.new(color.orange, 78), "Bullish breaker", group=groupOB)
+breakerBear  = input.color(color.new(color.blue, 80), "Bearish breaker", group=groupOB)
+removeOverlap = input.bool(true, "Remove overlapping same-side breakers", group=groupOB)
+
+// ── Consolidation
+groupCon = "03 · Consolidation & Breakouts"
+conMode      = input.string("Volatility Contraction", "Detection mode", options=["Volatility Contraction", "Directional Efficiency", "Structural Density"], group=groupCon)
+conLen       = input.int(20, "Range lookback", minval=5, group=groupCon)
+atrLen       = input.int(14, "ATR length", minval=2, group=groupCon)
+conAtrMax    = input.float(2.5, "Maximum range / ATR", minval=0.2, step=0.1, group=groupCon)
+effMax       = input.float(0.30, "Maximum directional efficiency", minval=0.01, maxval=1, step=0.01, group=groupCon)
+densityMin   = input.int(5, "Minimum boundary tests", minval=2, group=groupCon)
+target1      = input.float(0.5, "TP1 range multiple", minval=0.1, step=0.1, group=groupCon)
+target2      = input.float(1.0, "TP2 range multiple", minval=0.1, step=0.1, group=groupCon)
+target3      = input.float(1.5, "TP3 range multiple", minval=0.1, step=0.1, group=groupCon)
+showTargets  = input.bool(true, "Draw breakout TP / SL", group=groupCon)
+
+// ── Liquidity voids
+groupVoid = "04 · Liquidity Voids"
+voidAtrMult = input.float(1.0, "Minimum candle range / ATR", minval=0.1, step=0.1, group=groupVoid)
+voidVolMax  = input.float(0.80, "Maximum volume / average", minval=0.05, step=0.05, group=groupVoid)
+aggressiveVol = input.float(1.5, "Aggressive volume ratio", minval=1.0, step=0.1, group=groupVoid)
+maxVoids    = input.int(40, "Maximum active voids", minval=1, maxval=100, group=groupVoid)
+
+// ── CVD
+groupCvd = "05 · CVD Divergence (estimated)"
+cvdSmooth  = input.int(5, "CVD smoothing", minval=1, group=groupCvd)
+pivotLeft  = input.int(3, "Pivot left bars", minval=1, group=groupCvd)
+pivotRight = input.int(3, "Pivot right bars", minval=1, group=groupCvd)
+atrFilter  = input.float(0.0, "Minimum price pivot separation (ATR)", minval=0.0, step=0.1, group=groupCvd)
+
+// ── Alerts / sequences
+groupAlerts = "06 · Alerts & Sequence"
+enableDynamicAlerts = input.bool(true, "Enable dynamic alert() JSON", group=groupAlerts)
+sequenceEnabled = input.bool(false, "Enable 5-step sequence", group=groupAlerts)
+sequenceMaxBars = input.int(50, "Maximum bars for sequence", minval=1, group=groupAlerts)
+step1 = input.string("Bullish CVD divergence", "Step 1", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step2 = input.string("Bullish OB touch", "Step 2", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step3 = input.string("Bullish breakout", "Step 3", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step4 = input.string("Disabled", "Step 4", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step5 = input.string("Disabled", "Step 5", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+
+// ── Common calculations
+atr = ta.atr(atrLen)
+volAvg = ta.sma(volume, volLen)
+volRatio = not na(volAvg) and volAvg > 0 ? volume / volAvg : na
+barReady = not confirmedOnly or barstate.isconfirmed
+// Explicit proxy: classify all candle volume by close versus open. Do not interpret as true bid/ask delta.
+estimatedDelta = close > open ? volume : close < open ? -volume : 0.0
+var float cvd = 0.0
+cvd += nz(estimatedDelta)
+cvdLine = ta.ema(cvd, cvdSmooth)
+
+// ── FVG candidates; zones use the conventional three-candle gap boundaries.
+bullFvg = bar_index >= 2 and low > high[2]
+bearFvg = bar_index >= 2 and high < low[2]
+
+// Zone arrays: box, upper, lower, direction (+1 bull / -1 bear), breaker flag, touched flag, creation bar.
+var box[] obBoxes = array.new_box()
+var float[] obUpper = array.new_float()
+var float[] obLower = array.new_float()
+var int[] obDir = array.new_int()
+var bool[] obIsBreaker = array.new_bool()
+var bool[] obTouched = array.new_bool()
+var int[] obBorn = array.new_int()
+
+f_delete_ob(int idx) =>
+    box.delete(array.get(obBoxes, idx))
+    array.remove(obBoxes, idx)
+    array.remove(obUpper, idx)
+    array.remove(obLower, idx)
+    array.remove(obDir, idx)
+    array.remove(obIsBreaker, idx)
+    array.remove(obTouched, idx)
+    array.remove(obBorn, idx)
+
+f_add_ob(float top, float bottom, int direction) =>
+    color zoneColor = direction == 1 ? bullColor : bearColor
+    box b = box.new(left=bar_index - 2, top=top, right=bar_index, bottom=bottom, bgcolor=zoneColor, border_color=color.new(direction == 1 ? color.teal : color.red, 25), extend=extendZones ? extend.right : extend.none)
+    array.push(obBoxes, b)
+    array.push(obUpper, top)
+    array.push(obLower, bottom)
+    array.push(obDir, direction)
+    array.push(obIsBreaker, false)
+    array.push(obTouched, false)
+    array.push(obBorn, bar_index)
+    while array.size(obBoxes) > maxZones
+        f_delete_ob(0)
+
+newBullOb = showFvgOb and bullFvg and barReady and not na(volRatio) and volRatio >= obVolRatio
+newBearOb = showFvgOb and bearFvg and barReady and not na(volRatio) and volRatio >= obVolRatio
+if newBullOb
+    f_add_ob(low, high[2], 1)
+if newBearOb
+    f_add_ob(low[2], high, -1)
+
+// Event flags reset every bar.
+bool bullObTouch = false
+bool bearObTouch = false
+bool bullBreakerEvent = false
+bool bearBreakerEvent = false
+bool bullVoidEvent = false
+bool bearVoidEvent = false
+
+// Update zone lifecycle. A close through an original zone converts it into an opposite-side breaker.
+if array.size(obBoxes) > 0
+    for i = array.size(obBoxes) - 1 to 0
+        float top = array.get(obUpper, i)
+        float bot = array.get(obLower, i)
+        int dir = array.get(obDir, i)
+        bool isBr = array.get(obIsBreaker, i)
+        bool touched = array.get(obTouched, i)
+        box bx = array.get(obBoxes, i)
+        bool intersects = high >= bot and low <= top
+        if bar_index > array.get(obBorn, i) and intersects and not touched
+            array.set(obTouched, i, true)
+            if not isBr
+                bullObTouch := dir == 1
+                bearObTouch := dir == -1
+            if showRetests
+                label.new(bar_index, dir == 1 ? top : bot, "RETEST", style=dir == 1 ? label.style_label_down : label.style_label_up, color=color.new(color.gray, 15), textcolor=color.white, size=size.tiny)
+        // Breaker conversion is based on confirmed close beyond the far boundary.
+        bool invalidBull = dir == 1 and not isBr and close < bot and barReady
+        bool invalidBear = dir == -1 and not isBr and close > top and barReady
+        if invalidBull or invalidBear
+            int newDir = invalidBull ? -1 : 1
+            array.set(obDir, i, newDir)
+            array.set(obIsBreaker, i, true)
+            array.set(obTouched, i, false)
+            color c = newDir == 1 ? breakerBull : breakerBear
+            box.set_bgcolor(bx, c)
+            box.set_border_color(bx, newDir == 1 ? color.orange : color.blue)
+            box.set_extend(bx, extendZones ? extend.right : extend.none)
+            bullBreakerEvent := newDir == 1
+            bearBreakerEvent := newDir == -1
+        else if isBr and ((dir == 1 and close < bot) or (dir == -1 and close > top))
+            f_delete_ob(i)
+        else if not extendZones
+            box.set_right(bx, bar_index)
+
+// ── Optional overlap cleanup for same-direction breaker zones.
+if removeOverlap and array.size(obBoxes) > 1
+    for i = array.size(obBoxes) - 1 to 1
+        if array.get(obIsBreaker, i)
+            for j = i - 1 to 0
+                if array.get(obIsBreaker, j) and array.get(obDir, i) == array.get(obDir, j)
+                    bool overlaps = array.get(obUpper, i) >= array.get(obLower, j) and array.get(obUpper, j) >= array.get(obLower, i)
+                    if overlaps
+                        // Keep the newer breaker and remove the older one.
+                        f_delete_ob(j)
+                        break
+
+// ── Consolidation detection. All modes are explicit approximations, configurable by the user.
+rangeHigh = ta.highest(high, conLen)
+rangeLow = ta.lowest(low, conLen)
+rangeHeight = rangeHigh - rangeLow
+efficiency = math.abs(close - close[conLen - 1]) / math.max(ta.sum(math.abs(ta.change(close)), conLen - 1), syminfo.mintick)
+touchHigh = ta.sum(high >= rangeHigh - atr * 0.15 ? 1.0 : 0.0, conLen)
+touchLow = ta.sum(low <= rangeLow + atr * 0.15 ? 1.0 : 0.0, conLen)
+densityScore = touchHigh + touchLow
+isConsolidating = conMode == "Volatility Contraction" ? rangeHeight <= atr * conAtrMax : conMode == "Directional Efficiency" ? efficiency <= effMax : densityScore >= densityMin
+var float activeRangeHigh = na
+var float activeRangeLow = na
+var bool rangeArmed = false
+if showConsolidate and isConsolidating and barReady
+    activeRangeHigh := rangeHigh
+    activeRangeLow := rangeLow
+    rangeArmed := true
+bullBreakout = showConsolidate and rangeArmed and barReady and close > activeRangeHigh and close[1] <= activeRangeHigh
+bearBreakout = showConsolidate and rangeArmed and barReady and close < activeRangeLow and close[1] >= activeRangeLow
+if bullBreakout or bearBreakout
+    float h = activeRangeHigh - activeRangeLow
+    float entry = close
+    float stop = bullBreakout ? activeRangeLow : activeRangeHigh
+    float sign = bullBreakout ? 1.0 : -1.0
+    float t1 = entry + sign * h * target1
+    float t2 = entry + sign * h * target2
+    float t3 = entry + sign * h * target3
+    label.new(bar_index, close, bullBreakout ? "BULL BREAKOUT" : "BEAR BREAKOUT", style=bullBreakout ? label.style_label_up : label.style_label_down, color=bullBreakout ? color.teal : color.red, textcolor=color.white)
+    if showTargets
+        line.new(bar_index, stop, bar_index + 20, stop, color=color.red, style=line.style_dashed)
+        line.new(bar_index, t1, bar_index + 20, t1, color=color.new(color.green, 15))
+        line.new(bar_index, t2, bar_index + 20, t2, color=color.new(color.green, 35))
+        line.new(bar_index, t3, bar_index + 20, t3, color=color.new(color.green, 55))
+    rangeArmed := false
+
+// ── Liquidity void approximation: unusually wide candle with below-average volume.
+voidCandidate = showVoids and barReady and not na(volRatio) and (high - low) >= atr * voidAtrMult and volRatio <= voidVolMax
+var box[] voidBoxes = array.new_box()
+var float[] voidTop = array.new_float()
+var float[] voidBot = array.new_float()
+var int[] voidDir = array.new_int()
+var int[] voidBorn = array.new_int()
+f_delete_void(int idx) =>
+    box.delete(array.get(voidBoxes, idx))
+    array.remove(voidBoxes, idx)
+    array.remove(voidTop, idx)
+    array.remove(voidBot, idx)
+    array.remove(voidDir, idx)
+    array.remove(voidBorn, idx)
+if voidCandidate
+    int d = close >= open ? 1 : -1
+    color vc = d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
+    box vb = box.new(bar_index, high, bar_index + 1, low, bgcolor=vc, border_color=color.new(d == 1 ? color.aqua : color.fuchsia, 30), extend=extend.right)
+    array.push(voidBoxes, vb)
+    array.push(voidTop, high)
+    array.push(voidBot, low)
+    array.push(voidDir, d)
+    array.push(voidBorn, bar_index)
+    bullVoidEvent := d == 1
+    bearVoidEvent := d == -1
+    if volRatio >= aggressiveVol
+        label.new(bar_index, close, "AGGRESSIVE VOID", style=label.style_none, textcolor=color.yellow, size=size.tiny)
+    while array.size(voidBoxes) > maxVoids
+        f_delete_void(0)
+if array.size(voidBoxes) > 0
+    for i = array.size(voidBoxes) - 1 to 0
+        float top = array.get(voidTop, i)
+        float bot = array.get(voidBot, i)
+        box vb = array.get(voidBoxes, i)
+        float midpoint = (top + bot) / 2.0
+        line.new(bar_index, midpoint, bar_index + 1, midpoint, color=color.new(color.gray, 75), style=line.style_dotted)
+        // A void is considered fully mitigated when price traverses its entire original range.
+        bool filled = low <= bot and high >= top
+        if filled
+            box.set_bgcolor(vb, color.new(color.gray, 92))
+            box.set_extend(vb, extend.none)
+            box.set_right(vb, bar_index)
+            f_delete_void(i)
+
+// ── CVD divergence. This is a candle-direction volume proxy, not true aggressor-side CVD.
+pricePL = ta.pivotlow(low, pivotLeft, pivotRight)
+pricePH = ta.pivothigh(high, pivotLeft, pivotRight)
+cvdPL = ta.pivotlow(cvdLine, pivotLeft, pivotRight)
+cvdPH = ta.pivothigh(cvdLine, pivotLeft, pivotRight)
+var float prevPriceLow = na
+var float prevCvdLow = na
+var float prevPriceHigh = na
+var float prevCvdHigh = na
+bullDiv = false
+bearDiv = false
+if not na(pricePL) and not na(cvdPL)
+    float priceDistance = na(prevPriceLow) ? na : math.abs(pricePL - prevPriceLow)
+    bullDiv := not na(prevPriceLow) and not na(prevCvdLow) and pricePL < prevPriceLow and cvdPL > prevCvdLow and (atrFilter == 0 or priceDistance >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    prevPriceLow := pricePL
+    prevCvdLow := cvdPL
+if not na(pricePH) and not na(cvdPH)
+    float priceDistanceH = na(prevPriceHigh) ? na : math.abs(pricePH - prevPriceHigh)
+    bearDiv := not na(prevPriceHigh) and not na(prevCvdHigh) and pricePH > prevPriceHigh and cvdPH < prevCvdHigh and (atrFilter == 0 or priceDistanceH >= ta.atr(atrLen)[pivotRight] * atrFilter)
+    prevPriceHigh := pricePH
+    prevCvdHigh := cvdPH
+bullDiv := bullDiv and barReady
+bearDiv := bearDiv and barReady
+plotshape(showCvdDiv and bullDiv, title="Bullish CVD divergence (estimated)", style=shape.labelup, location=location.belowbar, color=color.teal, text="CVD+", textcolor=color.white, offset=-pivotRight, size=size.tiny)
+plotshape(showCvdDiv and bearDiv, title="Bearish CVD divergence (estimated)", style=shape.labeldown, location=location.abovebar, color=color.red, text="CVD-", textcolor=color.white, offset=-pivotRight, size=size.tiny)
+
+// ── Five-step configurable sequence. One selected event per step; steps advance on later bars.
+f_match(string selector) =>
+    selector == "Disabled" ? false :
+     selector == "Bullish CVD divergence" ? bullDiv :
+     selector == "Bearish CVD divergence" ? bearDiv :
+     selector == "Bullish OB touch" ? bullObTouch :
+     selector == "Bearish OB touch" ? bearObTouch :
+     selector == "Bullish breakout" ? bullBreakout :
+     selector == "Bearish breakout" ? bearBreakout :
+     selector == "Bullish void" ? bullVoidEvent :
+     selector == "Bearish void" ? bearVoidEvent : false
+
+var int sequenceStep = 0
+var int sequenceStartBar = na
+bool sequenceComplete = false
+if sequenceEnabled and barReady
+    if sequenceStep > 0 and not na(sequenceStartBar) and bar_index - sequenceStartBar > sequenceMaxBars
+        sequenceStep := 0
+        sequenceStartBar := na
+    string currentSelector = sequenceStep == 0 ? step1 : sequenceStep == 1 ? step2 : sequenceStep == 2 ? step3 : sequenceStep == 3 ? step4 : step5
+    bool matched = f_match(currentSelector)
+    if matched
+        if sequenceStep == 0
+            sequenceStartBar := bar_index
+        sequenceStep += 1
+        if sequenceStep >= 5 or (sequenceStep == 4 and step5 == "Disabled") or (sequenceStep == 3 and step4 == "Disabled")
+            sequenceComplete := true
+            sequenceStep := 0
+            sequenceStartBar := na
+
+// ── Alerts
+alertcondition(newBullOb, "New bullish FVG / OB", "New bullish volume-qualified FVG / OB candidate")
+alertcondition(newBearOb, "New bearish FVG / OB", "New bearish volume-qualified FVG / OB candidate")
+alertcondition(bullObTouch, "Bullish OB touch", "Price touched an active bullish order-block zone")
+alertcondition(bearObTouch, "Bearish OB touch", "Price touched an active bearish order-block zone")
+alertcondition(bullBreakerEvent, "Bullish breaker created", "A bearish order block converted to a bullish breaker")
+alertcondition(bearBreakerEvent, "Bearish breaker created", "A bullish order block converted to a bearish breaker")
+alertcondition(bullBreakout, "Bullish consolidation breakout", "Bullish consolidation breakout confirmed")
+alertcondition(bearBreakout, "Bearish consolidation breakout", "Bearish consolidation breakout confirmed")
+alertcondition(bullVoidEvent, "Bullish liquidity void candidate", "Bullish low-activity wide-range candle candidate")
+alertcondition(bearVoidEvent, "Bearish liquidity void candidate", "Bearish low-activity wide-range candle candidate")
+alertcondition(bullDiv, "Bullish CVD divergence (estimated)", "Bullish divergence on estimated candle-direction CVD")
+alertcondition(bearDiv, "Bearish CVD divergence (estimated)", "Bearish divergence on estimated candle-direction CVD")
+alertcondition(sequenceComplete, "Custom sequence complete", "Configured CATCH Market Core sequence completed")
+
+if enableDynamicAlerts and barReady
+    if newBullOb
+        alert('{"engine":"CATCH Market Core","event":"bullish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_once_per_bar_close)
+    if newBearOb
+        alert('{"engine":"CATCH Market Core","event":"bearish_ob_created","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"volume":' + str.tostring(volume) + '}', alert.freq_once_per_bar_close)
+    if bullBreakout or bearBreakout
+        alert('{"engine":"CATCH Market Core","event":"' + (bullBreakout ? "bullish_breakout" : "bearish_breakout") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + '}', alert.freq_once_per_bar_close)
+    if bullDiv or bearDiv
+        alert('{"engine":"CATCH Market Core","event":"' + (bullDiv ? "bullish_cvd_divergence_estimated" : "bearish_cvd_divergence_estimated") + '","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '","price":' + str.tostring(close) + ',"cvd_quality":"candle_direction_estimate"}', alert.freq_once_per_bar_close)
+    if sequenceComplete
+        alert('{"engine":"CATCH Market Core","event":"custom_sequence_complete","symbol":"' + syminfo.ticker + '","timeframe":"' + timeframe.period + '"}', alert.freq_once_per_bar_close)
+
+// ── Visual status
+plot(showConsolidate and rangeArmed ? activeRangeHigh : na, "Consolidation high", color=color.new(color.orange, 15), style=plot.style_linebr)
+plot(showConsolidate and rangeArmed ? activeRangeLow : na, "Consolidation low", color=color.new(color.orange, 15), style=plot.style_linebr)
+var table dash = table.new(position.top_right, 2, 5, border_width=1)
+if barstate.islast and showDashboard
+    table.cell(dash, 0, 0, "CATCH MARKET CORE", bgcolor=color.new(color.blue, 20), text_color=color.white)
+    table.cell(dash, 1, 0, "LIVE", bgcolor=color.new(color.blue, 20), text_color=color.white)
+    table.cell(dash, 0, 1, "Volume data")
+    table.cell(dash, 1, 1, "Candle estimate", text_color=color.orange)
+    table.cell(dash, 0, 2, "CVD")
+    table.cell(dash, 1, 2, str.tostring(cvdLine, format.volume))
+    table.cell(dash, 0, 3, "OB / breaker zones")
+    table.cell(dash, 1, 3, str.tostring(array.size(obBoxes)))
+    table.cell(dash, 0, 4, "Liquidity voids")
+    table.cell(dash, 1, 4, str.tostring(array.size(voidBoxes)))
+
+// End of script. See docs/market-core/MARKET_CORE_PRO_PLUS_SPEC.md for parity limits.
