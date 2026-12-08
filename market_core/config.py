@@ -1,4 +1,5 @@
 from dataclasses import asdict, dataclass
+from zoneinfo import ZoneInfo
 import hashlib, json
 
 @dataclass(slots=True)
@@ -38,6 +39,16 @@ class MarketCoreConfig:
         if len(self.target_multipliers) != 3 or any(x <= 0 for x in self.target_multipliers): raise ValueError("three positive target multipliers required")
         if self.cvd_source not in {"auto","aggressor_only","candle_estimate"}: raise ValueError("invalid cvd_source")
         if not 0 < self.void_fill_alert_pct <= 100: raise ValueError("void_fill_alert_pct must be in (0,100]")
+        if self.order_block_volume_ratio <= 0 or self.void_atr_multiple <= 0 or self.aggressive_volume_ratio <= 0:
+            raise ValueError("volume and ATR thresholds must be positive")
+        if self.atr_length < 1 or self.consolidation_atr_max <= 0 or self.directional_efficiency_max < 0:
+            raise ValueError("invalid consolidation/ATR thresholds")
+        ZoneInfo(self.sequence_timezone)
+        if self.sequence_session:
+            parts=self.sequence_session.split("-")
+            if len(parts)!=2: raise ValueError("sequence_session must use HH:MM-HH:MM")
+            from datetime import time
+            time.fromisoformat(parts[0]);time.fromisoformat(parts[1])
 
     @property
     def config_hash(self):
