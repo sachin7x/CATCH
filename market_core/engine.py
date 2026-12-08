@@ -106,10 +106,13 @@ class MarketCoreEngine:
         for z in self.zones:
             if not z.active or z.kind!="liquidity_void" or i<=z.created_index:continue
             prior=z.fill_pct;height=max(z.upper-z.lower,1e-12)
-            if z.direction=="bullish":
-                depth=height if c.high<z.lower else 0.0 if c.low>=z.upper else max(0.0,z.upper-max(c.low,z.lower))
+            intersects=c.high>=z.lower and c.low<=z.upper
+            if not intersects:
+                depth=0.0
+            elif z.direction=="bullish":
+                depth=max(0.0,min(height,z.upper-max(c.low,z.lower)))
             else:
-                depth=height if c.low>z.upper else 0.0 if c.high<=z.lower else max(0.0,min(c.high,z.upper)-z.lower)
+                depth=max(0.0,min(height,min(c.high,z.upper)-z.lower))
             z.fill_pct=max(prior,min(1.0,depth/height))
             if z.fill_pct>prior and not z.touched:
                 z.touched=True;out.append(self._event(c,i,f"{z.direction}_void_retest",c.close,z.direction,z.zone_id,fill_pct=z.fill_pct))
