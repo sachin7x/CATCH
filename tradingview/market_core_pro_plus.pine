@@ -67,16 +67,16 @@ groupAlerts = "06 · Alerts & Sequence"
 enableDynamicAlerts = input.bool(true, "Enable dynamic alert() JSON", group=groupAlerts)
 sequenceEnabled = input.bool(false, "Enable 5-step sequence", group=groupAlerts)
 sequenceMaxBars = input.int(50, "Maximum bars for sequence", minval=1, group=groupAlerts)
-step1 = input.string("Bullish CVD divergence", "Step 1", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step2 = input.string("Bullish OB touch", "Step 2", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step3 = input.string("Bullish breakout", "Step 3", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step4 = input.string("Disabled", "Step 4", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step5 = input.string("Disabled", "Step 5 condition A", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step1b = input.string("Disabled", "Step 1 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step2b = input.string("Disabled", "Step 2 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step3b = input.string("Disabled", "Step 3 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step4b = input.string("Disabled", "Step 4 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
-step5b = input.string("Disabled", "Step 5 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breakout","Bearish breakout","Bullish void","Bearish void"], group=groupAlerts)
+step1 = input.string("Bullish CVD divergence", "Step 1", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step2 = input.string("Bullish OB touch", "Step 2", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step3 = input.string("Bullish breakout", "Step 3", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step4 = input.string("Disabled", "Step 4", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step5 = input.string("Disabled", "Step 5 condition A", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step1b = input.string("Disabled", "Step 1 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step2b = input.string("Disabled", "Step 2 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step3b = input.string("Disabled", "Step 3 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step4b = input.string("Disabled", "Step 4 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
+step5b = input.string("Disabled", "Step 5 condition B (same candle)", options=["Disabled","Bullish CVD divergence","Bearish CVD divergence","Bullish OB touch","Bearish OB touch","Bullish breaker created","Bearish breaker created","Bullish breakout","Bearish breakout","TP1 hit","TP2 hit","TP3 hit","Stop loss hit","Bullish void","Bearish void","Bullish void retest","Bearish void retest","Bullish void fill threshold","Bearish void fill threshold"], group=groupAlerts)
 sequenceTimeFilter = input.bool(false, "Enable session filter", group=groupAlerts)
 sequenceSession = input.session("0000-2359", "Allowed session", group=groupAlerts)
 sequenceTimezone = input.string("Etc/UTC", "Session timezone (IANA)", group=groupAlerts)
@@ -431,10 +431,20 @@ f_match(string selector) =>
      selector == "Bearish CVD divergence" ? bearDiv :
      selector == "Bullish OB touch" ? bullObTouch :
      selector == "Bearish OB touch" ? bearObTouch :
+     selector == "Bullish breaker created" ? bullBreakerEvent :
+     selector == "Bearish breaker created" ? bearBreakerEvent :
      selector == "Bullish breakout" ? bullBreakout :
      selector == "Bearish breakout" ? bearBreakout :
+     selector == "TP1 hit" ? tp1HitEvent :
+     selector == "TP2 hit" ? tp2HitEvent :
+     selector == "TP3 hit" ? tp3HitEvent :
+     selector == "Stop loss hit" ? stopHitEvent :
      selector == "Bullish void" ? bullVoidEvent :
-     selector == "Bearish void" ? bearVoidEvent : false
+     selector == "Bearish void" ? bearVoidEvent :
+     selector == "Bullish void retest" ? bullVoidRetestEvent :
+     selector == "Bearish void retest" ? bearVoidRetestEvent :
+     selector == "Bullish void fill threshold" ? bullVoidFillThresholdEvent :
+     selector == "Bearish void fill threshold" ? bearVoidFillThresholdEvent : false
 
 f_source_match(float src, string condition, float comparison) =>
     condition == "Disabled" ? true :
@@ -447,6 +457,14 @@ f_source_match(float src, string condition, float comparison) =>
      condition == "True" ? src > 0 :
      condition == "False" ? src <= 0 : false
 
+f_step_configured(int n) =>
+    string a = n == 1 ? step1 : n == 2 ? step2 : n == 3 ? step3 : n == 4 ? step4 : step5
+    string b = n == 1 ? step1b : n == 2 ? step2b : n == 3 ? step3b : n == 4 ? step4b : step5b
+    a != "Disabled" or b != "Disabled" or
+     (source1Condition != "Disabled" and source1Step == n) or
+     (source2Condition != "Disabled" and source2Step == n) or
+     (source3Condition != "Disabled" and source3Step == n)
+
 var int sequenceStep = 0
 var int sequenceStartBar = na
 bool sequenceComplete = false
@@ -455,6 +473,8 @@ if sequenceEnabled and barReady and sequenceSessionOk
     if sequenceStep > 0 and not na(sequenceStartBar) and bar_index - sequenceStartBar > sequenceMaxBars
         sequenceStep := 0
         sequenceStartBar := na
+    while sequenceStep < 5 and not f_step_configured(sequenceStep + 1)
+        sequenceStep += 1
     int expectedStep = sequenceStep + 1
     string currentSelectorA = expectedStep == 1 ? step1 : expectedStep == 2 ? step2 : expectedStep == 3 ? step3 : expectedStep == 4 ? step4 : step5
     string currentSelectorB = expectedStep == 1 ? step1b : expectedStep == 2 ? step2b : expectedStep == 3 ? step3b : expectedStep == 4 ? step4b : step5b
@@ -472,9 +492,11 @@ if sequenceEnabled and barReady and sequenceSessionOk
         if sequenceStep == 0
             sequenceStartBar := bar_index
         sequenceStep += 1
-        bool hasStep4 = step4 != "Disabled" or step4b != "Disabled" or (source1Condition != "Disabled" and source1Step == 4) or (source2Condition != "Disabled" and source2Step == 4) or (source3Condition != "Disabled" and source3Step == 4)
-        bool hasStep5 = step5 != "Disabled" or step5b != "Disabled" or (source1Condition != "Disabled" and source1Step == 5) or (source2Condition != "Disabled" and source2Step == 5) or (source3Condition != "Disabled" and source3Step == 5)
-        bool noFurtherConfiguredSteps = (sequenceStep >= 5) or (sequenceStep == 4 and not hasStep5) or (sequenceStep == 3 and not hasStep4 and not hasStep5)
+        bool hasFutureStep = false
+        for futureStep = sequenceStep + 1 to 5
+            if f_step_configured(futureStep)
+                hasFutureStep := true
+        bool noFurtherConfiguredSteps = not hasFutureStep
         if noFurtherConfiguredSteps
             sequenceComplete := true
             sequenceStep := 0
