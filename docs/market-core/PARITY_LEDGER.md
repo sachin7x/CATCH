@@ -37,6 +37,17 @@ This ledger separates documented product behavior from implementation choices an
 | Session/time filter | Timezone-aware session filter for sequence evaluation | Pine session input plus IANA timezone string gates sequence evaluation | D / I | Partial: DST/session edge cases and chart-timeframe behavior need TradingView fixtures |
 | Reference visuals | Zone colors, activity bars, labels, target ticks and sequence tracker | Basic zones, labels, target lines and dashboard | D / I | Partial: full layout/style parity not validated |
 
+## Python engine implementation status
+
+The standalone Python package lives in the repository root under market_core/ and is included in the setuptools package build. It does not import the rLLM training stack.
+
+- Implemented: normalized timezone-aware candles, deterministic chronological replay, three-candle FVG zones, volume-qualified FVG-derived OBs, breaker conversion/overlap cleanup, three configurable consolidation approximations, breakout targets/stops, liquidity-void mitigation, CVD quality labelling and pivot divergence, five-step same-candle AND sequencing, external callable predicates, session/timezone gating, JSONL export, and HMAC webhook serialization.
+- Runtime: CPU-only Python standard library. No NumPy, PyTorch, Ray or TradingView runtime required by the standalone package.
+- Validation: GitHub Actions run 48006863904 completed successfully; 14 Python tests passed.
+- Not implemented yet: live exchange/TradingView feed, persistent event store, webhook retry worker, FastAPI dashboard, full backtest/evaluation suite, original proprietary calculation modes and reference-fixture parity.
+
+The Python implementation moves compute out of Pine, but it does not run inside TradingView. TradingView can be used as a chart/reference source while the Python service runs independently.
+
 ## Source references
 
 1. Product overview: https://docs.bigbeluga.org/toolkits-pro-plus/market-core-pro
@@ -57,7 +68,7 @@ This ledger separates documented product behavior from implementation choices an
 
 ## Release gates
 
-- [ ] TradingView Pine v6 compiler accepts the script with zero errors and warnings reviewed.
+- [x] Standalone Python package installs without the RL training stack; GitHub Actions: 14 tests passed.\n- [ ] TradingView Pine v6 compiler accepts the script with zero errors and warnings reviewed.
 - [ ] Run same symbol, venue, timeframe, date range and settings against the original indicator.
 - [ ] Capture reference fixtures for every engine and alert mode.
 - [ ] Compare zone boundaries, event bars, fill percentages, targets and labels.
