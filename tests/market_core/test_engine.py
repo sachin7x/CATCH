@@ -43,7 +43,11 @@ def test_config_hash_stable():
 def test_same_step_conditions_are_anded():
     e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
     seq=[{"conditions":["a","b"]}]
-    assert "custom_sequence_complete" not in e.process(bar(0,10,11,9,10),seq).event_names()
+    c=bar(0,10,11,9,10);events=[]
+    e._sequence(c,0,events,{"a":True},seq)
+    assert events==[]
+    e._sequence(c,0,events,{"a":True,"b":True},seq)
+    assert [x.name for x in events]==["custom_sequence_complete"]
 
 
 def test_bullish_void_partial_fill_progresses_monotonically():
