@@ -451,19 +451,27 @@ if sequenceEnabled and barReady and sequenceSessionOk
     if sequenceStep > 0 and not na(sequenceStartBar) and bar_index - sequenceStartBar > sequenceMaxBars
         sequenceStep := 0
         sequenceStartBar := na
-    string currentSelectorA = sequenceStep == 0 ? step1 : sequenceStep == 1 ? step2 : sequenceStep == 2 ? step3 : sequenceStep == 3 ? step4 : step5
-    string currentSelectorB = sequenceStep == 0 ? step1b : sequenceStep == 1 ? step2b : sequenceStep == 2 ? step3b : sequenceStep == 3 ? step4b : step5b
-    bool primaryMatch = f_match(currentSelectorA)
-    bool secondaryMatch = currentSelectorB == "Disabled" or f_match(currentSelectorB)
-    bool externalMatch1 = source1Condition == "Disabled" or source1Step != sequenceStep + 1 or f_source_match(source1, source1Condition, source1Compare)
-    bool externalMatch2 = source2Condition == "Disabled" or source2Step != sequenceStep + 1 or f_source_match(source2, source2Condition, source2Compare)
-    bool externalMatch3 = source3Condition == "Disabled" or source3Step != sequenceStep + 1 or f_source_match(source3, source3Condition, source3Compare)
-    bool matched = primaryMatch and secondaryMatch and externalMatch1 and externalMatch2 and externalMatch3
+    int expectedStep = sequenceStep + 1
+    string currentSelectorA = expectedStep == 1 ? step1 : expectedStep == 2 ? step2 : expectedStep == 3 ? step3 : expectedStep == 4 ? step4 : step5
+    string currentSelectorB = expectedStep == 1 ? step1b : expectedStep == 2 ? step2b : expectedStep == 3 ? step3b : expectedStep == 4 ? step4b : step5b
+    bool primaryConfigured = currentSelectorA != "Disabled" or currentSelectorB != "Disabled"
+    bool source1Here = source1Condition != "Disabled" and source1Step == expectedStep
+    bool source2Here = source2Condition != "Disabled" and source2Step == expectedStep
+    bool source3Here = source3Condition != "Disabled" and source3Step == expectedStep
+    bool stepConfigured = primaryConfigured or source1Here or source2Here or source3Here
+    bool primaryMatch = (currentSelectorA == "Disabled" or f_match(currentSelectorA)) and (currentSelectorB == "Disabled" or f_match(currentSelectorB))
+    bool externalMatch1 = not source1Here or f_source_match(source1, source1Condition, source1Compare)
+    bool externalMatch2 = not source2Here or f_source_match(source2, source2Condition, source2Compare)
+    bool externalMatch3 = not source3Here or f_source_match(source3, source3Condition, source3Compare)
+    bool matched = stepConfigured and primaryMatch and externalMatch1 and externalMatch2 and externalMatch3
     if matched
         if sequenceStep == 0
             sequenceStartBar := bar_index
         sequenceStep += 1
-        if sequenceStep >= 5 or (sequenceStep == 4 and step5 == "Disabled" and step5b == "Disabled") or (sequenceStep == 3 and step4 == "Disabled" and step4b == "Disabled")
+        bool hasStep4 = step4 != "Disabled" or step4b != "Disabled" or (source1Condition != "Disabled" and source1Step == 4) or (source2Condition != "Disabled" and source2Step == 4) or (source3Condition != "Disabled" and source3Step == 4)
+        bool hasStep5 = step5 != "Disabled" or step5b != "Disabled" or (source1Condition != "Disabled" and source1Step == 5) or (source2Condition != "Disabled" and source2Step == 5) or (source3Condition != "Disabled" and source3Step == 5)
+        bool noFurtherConfiguredSteps = (sequenceStep >= 5) or (sequenceStep == 4 and not hasStep5) or (sequenceStep == 3 and not hasStep4 and not hasStep5)
+        if noFurtherConfiguredSteps
             sequenceComplete := true
             sequenceStep := 0
             sequenceStartBar := na
