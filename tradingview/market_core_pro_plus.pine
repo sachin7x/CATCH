@@ -97,6 +97,10 @@ source3Step = input.int(1, "Source 3 step", minval=1, maxval=5, group=groupAlert
 atr = ta.atr(atrLen)
 volAvg = ta.sma(volume, volLen)
 volRatio = not na(volAvg) and volAvg > 0 ? volume / volAvg : na
+// Three-bar formation-volume proxy; candle volume is not volume traded at each price inside the gap.
+fvgFormationVolume = math.sum(volume, 3)
+fvgFormationBaseline = volAvg * 3.0
+fvgFormationRatio = not na(fvgFormationBaseline) and fvgFormationBaseline > 0 ? fvgFormationVolume / fvgFormationBaseline : na
 barReady = not confirmedOnly or barstate.isconfirmed
 // Explicit proxy: classify all candle volume by close versus open. Do not interpret as true bid/ask delta.
 estimatedDelta = close > open ? volume : close < open ? -volume : 0.0
@@ -146,8 +150,8 @@ f_add_ob(float top, float bottom, int direction) =>
     while array.size(obBoxes) > maxZones
         f_delete_ob(0)
 
-newBullOb = showFvgOb and bullFvg and barReady and not na(volRatio) and volRatio >= obVolRatio
-newBearOb = showFvgOb and bearFvg and barReady and not na(volRatio) and volRatio >= obVolRatio
+newBullOb = showFvgOb and bullFvg and barReady and not na(fvgFormationRatio) and fvgFormationRatio >= obVolRatio
+newBearOb = showFvgOb and bearFvg and barReady and not na(fvgFormationRatio) and fvgFormationRatio >= obVolRatio
 if newBullOb
     f_add_ob(low, high[2], 1)
 if newBearOb
@@ -301,8 +305,8 @@ if activeTradeDir != 0 and barReady and bar_index > activeTradeEntryBar
             activeTradeDir := 0
 
 // ── Liquidity voids: three-candle imbalance zones, volatility-normalized.
-bullVoidCandidate = showVoids and barReady and bullFvg and (low - high[2]) >= atr * voidAtrMult and not na(volRatio)
-bearVoidCandidate = showVoids and barReady and bearFvg and (low[2] - high) >= atr * voidAtrMult and not na(volRatio)
+bullVoidCandidate = showVoids and barReady and bullFvg and (low - high[2]) >= atr * voidAtrMult and not na(fvgFormationRatio)
+bearVoidCandidate = showVoids and barReady and bearFvg and (low[2] - high) >= atr * voidAtrMult and not na(fvgFormationRatio)
 voidCandidate = bullVoidCandidate or bearVoidCandidate
 var box[] voidBoxes = array.new_box()
 var float[] voidTop = array.new_float()
@@ -329,7 +333,7 @@ if voidCandidate
     float top = d == 1 ? low : low[2]
     float bot = d == 1 ? high[2] : high
     float mid = (top + bot) / 2.0
-    bool aggressive = volRatio >= aggressiveVol
+    bool aggressive = fvgFormationRatio >= aggressiveVol
     color vc = aggressive ? color.new(color.blue, 78) : d == 1 ? color.new(color.aqua, 86) : color.new(color.fuchsia, 86)
     box vb = box.new(bar_index - 2, top, bar_index + 1, bot, bgcolor=vc, border_color=color.new(d == 1 ? color.aqua : color.fuchsia, 30), extend=extend.right)
     array.push(voidBoxes, vb)
@@ -344,7 +348,7 @@ if voidCandidate
     array.push(voidLabels, vl)
     bullVoidEvent := d == 1
     bearVoidEvent := d == -1
-    if volRatio >= aggressiveVol
+    if fvgFormationRatio >= aggressiveVol
         label.new(bar_index, close, "AGGRESSIVE VOID", style=label.style_none, textcolor=color.yellow, size=size.tiny)
     while array.size(voidBoxes) > maxVoids
         f_delete_void(0)
