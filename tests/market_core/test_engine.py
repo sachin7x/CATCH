@@ -78,3 +78,10 @@ def test_bearish_void_candle_traversing_zone_fills_completely():
 def test_naive_timestamp_rejected():
     with pytest.raises(ValueError):
         Candle(datetime(2026,1,1),10,11,9,10,100)
+
+
+def test_external_only_sequence_step_can_complete():
+    e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
+    seq=[{"conditions":[],"external":[lambda c: c.close > 0]}]
+    result=e.process(bar(0,10,11,9,10),seq)
+    assert "custom_sequence_complete" in result.event_names()
