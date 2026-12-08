@@ -44,3 +44,37 @@ def test_same_step_conditions_are_anded():
     e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
     seq=[{"conditions":["a","b"]}]
     assert "custom_sequence_complete" not in e.process(bar(0,10,11,9,10),seq).event_names()
+
+
+def test_bullish_void_partial_fill_progresses_monotonically():
+    from market_core.models import Zone
+    e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
+    z=Zone("z","liquidity_void","bullish",110,100,0,datetime(2026,1,1,tzinfo=timezone.utc))
+    e.zones.append(z)
+    e._void_update(bar(1,108,115,105,109),1,[])
+    assert z.fill_pct==pytest.approx(.5)
+    e._void_update(bar(2,109,112,107,108),2,[])
+    assert z.fill_pct==pytest.approx(.5)
+
+def test_bearish_void_candle_wholly_above_zone_does_not_fill():
+    from market_core.models import Zone
+    e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
+    z=Zone("z","liquidity_void","bearish",110,100,0,datetime(2026,1,1,tzinfo=timezone.utc))
+    e.zones.append(z)
+    e._void_update(bar(1,112,115,111,113),1,[])
+    assert z.fill_pct==0
+
+def test_bearish_void_candle_traversing_zone_fills_completely():
+    from market_core.models import Zone
+    e=MarketCoreEngine(MarketCoreConfig(enable_order_blocks=False,enable_liquidity_voids=False))
+    z=Zone("z","liquidity_void","bearish",110,100,0,datetime(2026,1,1,tzinfo=timezone.utc))
+    e.zones.append(z)
+    events=[]
+    e._void_update(bar(1,112,115,95,98),1,events)
+    assert z.fill_pct==1
+    assert not z.active
+    assert "bearish_void_filled" in {x.name for x in events}
+
+def test_naive_timestamp_rejected():
+    with pytest.raises(ValueError):
+        Candle(datetime(2026,1,1),10,11,9,10,100)
