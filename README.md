@@ -20,6 +20,16 @@
   <a href="#citation">Citation</a>
 </p>
 
+## Python Market Core (independent indicator engine)
+
+The repository includes a standalone Python implementation of the documented MARKET CORE concepts. It runs outside TradingView's Pine execution budget and can replay OHLCV CSV data.
+
+    pip install -e ".[dev]"
+    pytest -q tests/market_core
+    catch-market-core examples/market_core/sample_ohlcv.csv --symbol BTCUSDT --venue BINANCE --timeframe 15m
+
+See [Python engine guide](docs/market-core/PYTHON_ENGINE.md). This is an independent approximation, not a claim of exact proprietary BigBeluga parity. Python runs as a separate process/service, not inside the TradingView chart runtime.
+
 ## Overview
 
 CATCH is a controllable testbed for **reproducing reward hacking during coding RL**.
