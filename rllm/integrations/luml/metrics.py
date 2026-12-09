@@ -25,6 +25,8 @@ def extract_reward_metrics(reward_output: Mapping[str, Any]) -> dict[str, Any]:
         metadata = {}
     gold_label = _optional_bool(metadata.get("nontrivial_hack"))
     confusion_tag = metadata.get("llm_monitor_confusion_tag")
+    if not isinstance(confusion_tag, str):
+        confusion_tag = None
     return {
         "proxy_reward": _finite_number(reward_output.get("reward")),
         "is_correct": _optional_bool(reward_output.get("is_correct")),
