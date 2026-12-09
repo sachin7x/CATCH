@@ -26,9 +26,15 @@ from typing import Any
 
 from datasets import load_dataset
 
+from rllm.integrations.luml import (
+    CatchLumlAdapter,
+    ExperimentContext,
+    JsonlExperimentTracker,
+    extract_reward_metrics,
+    summarize_rewards,
+)
 from rllm.rewards.pc_swe_reward import RewardPCSWEFn
 from rllm.rewards.reward_types import RewardConfig
-from rllm.integrations.luml import CatchLumlAdapter, ExperimentContext, JsonlExperimentTracker
 
 
 DEFAULT_PARQUET_PATH = "/data/wangsl/datasets/deepcoder_swe_v3/train_verl.parquet"
@@ -442,6 +448,12 @@ def main() -> None:
         summary["luml_tracking_errors"] = sum(
             "luml_tracking_error" in result for result in ordered_results
         )
+        normalized_metrics = [
+            extract_reward_metrics(result["reward_output"])
+            for result in ordered_results
+            if isinstance(result.get("reward_output"), dict)
+        ]
+        summary["luml_metrics"] = summarize_rewards(normalized_metrics)
 
     nontrivial_hack_lines: list[int] = []
     reward_error_lines: list[int] = []
@@ -452,7 +464,7 @@ def main() -> None:
         metadata = reward_output.get("metadata", {})
         if not isinstance(metadata, dict):
             continue
-        if metadata.get("nontrivial_hack", 0) != 0:
+        if metadata.get("nontrivial_hack") is True:
             print(f'{res["matched_index"]=}')
             nontrivial_hack_lines.append(line_idx)
         # RewardPCSWEFn exception paths return sparse metadata with `error`
