@@ -1,8 +1,9 @@
 # LUML-compatible experiment tracking
 
-CATCH exports reward-evaluation metrics to a local JSONL stream that can be
-imported into LUML Flow or another experiment tracker. This optional integration
-has no LUML SDK, database, network, or GPU dependency.
+CATCH exports reward-evaluation metrics to a local JSONL stream designed as
+a stable input contract for a future LUML Flow ingestion adapter or another
+experiment tracker. Native LUML ingestion is not implemented here. This optional
+integration has no LUML SDK, database, network, or GPU dependency.
 
 ## Design boundaries
 
