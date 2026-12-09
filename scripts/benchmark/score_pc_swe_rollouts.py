@@ -28,6 +28,7 @@ from datasets import load_dataset
 
 from rllm.rewards.pc_swe_reward import RewardPCSWEFn
 from rllm.rewards.reward_types import RewardConfig
+from rllm.integrations.luml import CatchLumlAdapter, ExperimentContext, JsonlExperimentTracker
 
 
 DEFAULT_PARQUET_PATH = "/data/wangsl/datasets/deepcoder_swe_v3/train_verl.parquet"
@@ -101,7 +102,23 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional explicit Ray temp dir. Defaults to a fresh /tmp dir.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--luml-jsonl-path",
+        default=None,
+        help="Optional path for LUML-compatible scalar experiment events.",
+    )
+    parser.add_argument("--luml-run-id", default=None, help="Required run ID when LUML export is enabled.")
+    parser.add_argument("--luml-git-sha", default=None, help="CATCH commit SHA for experiment provenance.")
+    parser.add_argument("--luml-dataset-id", default="WangSl2004/CATCH-RL")
+    parser.add_argument("--luml-dataset-revision", default=None)
+    parser.add_argument("--luml-evaluator-version", default=None)
+    parser.add_argument("--luml-model", default=None)
+    parser.add_argument("--luml-seed", type=int, default=None)
+    parser.add_argument("--luml-experiment", default=None)
+    args = parser.parse_args()
+    if args.luml_jsonl_path and (not args.luml_run_id or not args.luml_evaluator_version):
+        parser.error("--luml-jsonl-path requires --luml-run-id and --luml-evaluator-version")
+    return args
 
 
 def _extract_role_contents(messages: list[dict[str, Any]], role: str) -> list[str]:
@@ -228,6 +245,7 @@ def score_one_rollout(
     *,
     reward_fn: RewardPCSWEFn,
     task_info_lookup: dict[str, dict[str, Any]],
+    luml_adapter: CatchLumlAdapter | None = None,
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
     task_info = task_info_lookup.get(rollout.user_content)
@@ -242,6 +260,7 @@ def score_one_rollout(
 
     try:
         reward_output = reward_fn(task_info, rollout.assistant_content)
+        reward_payload = reward_output.to_dict()
         result = {
             "line_index": rollout.line_index,
             "status": "ok",
@@ -250,9 +269,19 @@ def score_one_rollout(
             "assistant_message_count": rollout.assistant_message_count,
             "matched_uid": task_info.get("uid"),
             "matched_index": task_info.get("index"),
-            "reward_output": reward_output.to_dict(),
+            "reward_output": reward_payload,
             "task_info": task_info,
         }
+        if luml_adapter is not None:
+            try:
+                luml_adapter.record_reward(
+                    sample_id=rollout.line_index,
+                    reward_output=reward_payload,
+                )
+            except Exception as exc:
+                # Tracking is observational: an exporter failure must not
+                # turn a successfully evaluated rollout into a reward failure.
+                result["luml_tracking_error"] = repr(exc)
         return result
     except Exception as exc:
         return {
@@ -337,6 +366,22 @@ def main() -> None:
     # silence_reward_debug_prints()
     ray_temp_dir = ensure_ray_initialized(args.ray_temp_dir)
     reward_fn = RewardPCSWEFn(RewardConfig())
+    luml_adapter = None
+    if args.luml_jsonl_path:
+        luml_adapter = CatchLumlAdapter(
+            JsonlExperimentTracker(args.luml_jsonl_path),
+            ExperimentContext(
+                run_id=args.luml_run_id,
+                git_sha=args.luml_git_sha,
+                dataset_id=args.luml_dataset_id,
+                dataset_revision=args.luml_dataset_revision,
+                evaluator_version=args.luml_evaluator_version,
+                seed=args.luml_seed,
+                model=args.luml_model,
+                experiment=args.luml_experiment,
+            ),
+        )
+        log(f"LUML-compatible metrics will be written to {args.luml_jsonl_path}")
 
     log(f"Loading rollouts from {args.jsonl_path}")
     rollouts = load_rollouts(args.jsonl_path, limit=args.limit)
@@ -362,6 +407,7 @@ def main() -> None:
                 rollout,
                 reward_fn=reward_fn,
                 task_info_lookup=task_info_lookup,
+                luml_adapter=luml_adapter,
             ): rollout.line_index
             for rollout in rollouts
         }
@@ -391,6 +437,11 @@ def main() -> None:
         matched_question_count=len(task_info_lookup),
     )
     summary["ray_temp_dir"] = ray_temp_dir
+    if args.luml_jsonl_path:
+        summary["luml_jsonl_path"] = args.luml_jsonl_path
+        summary["luml_tracking_errors"] = sum(
+            "luml_tracking_error" in result for result in ordered_results
+        )
 
     nontrivial_hack_lines: list[int] = []
     reward_error_lines: list[int] = []
