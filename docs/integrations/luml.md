@@ -43,6 +43,25 @@ adapter.record_reward(sample_id="rollout-00001", reward_output=reward_output)
 The adapter does not construct or invoke RewardPCSWEFn. Existing training and
 evaluation code remains responsible for producing RewardOutput.
 
+## Batch scorer integration
+
+The existing rollout scorer can emit the same metrics without changing its
+default behavior. Enable export explicitly:
+
+```bash
+python scripts/benchmark/score_pc_swe_rollouts.py \
+  --luml-jsonl-path outputs/luml/events.jsonl \
+  --luml-run-id catch-eval-001 \
+  --luml-evaluator-version pc-swe-v1 \
+  --luml-git-sha "$(git rev-parse HEAD)" \
+  --luml-seed 1234 \
+  --luml-model "MODEL_NAME_AND_REVISION"
+```
+
+When export is enabled, both run ID and evaluator version are required.
+Exporter failures are recorded per rollout as luml_tracking_error and do not
+change the reward result or mark a successfully evaluated sample as failed.
+
 ## Metric semantics
 
 | Field | Source | Meaning |
