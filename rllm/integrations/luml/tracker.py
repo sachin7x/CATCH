@@ -22,9 +22,14 @@ def _allowlisted(source: dict[str, Any], fields: set[str]) -> dict[str, Any]:
 
 
 class JsonlExperimentTracker:
-    """Thread-safe within one process; use one file per worker when distributed."""
-    def __init__(self, path: str | os.PathLike[str]) -> None:
+    """Thread-safe within one process; use one file per worker when distributed.
+
+    Set durable=True to fsync every event. The default flushes each event
+    without forcing a storage-device sync, avoiding a per-rollout I/O penalty.
+    """
+    def __init__(self, path: str | os.PathLike[str], *, durable: bool = False) -> None:
         self.path = Path(path)
+        self.durable = durable
         self._lock = threading.Lock()
 
     def log_metrics(self, *, run_id: str, sample_id: str | int,
@@ -48,5 +53,6 @@ class JsonlExperimentTracker:
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(serialized + "\n")
                 stream.flush()
-                os.fsync(stream.fileno())
+                if self.durable:
+                    os.fsync(stream.fileno())
         return event
